@@ -177,7 +177,8 @@ def main():
     from candle.stats import bootstrap_ci
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    dtype = torch.float16 if device == "cuda" else torch.float32
+    # bfloat16, not float16: pythia in fp16 overflows to NaN on GPU
+    dtype = torch.bfloat16 if device == "cuda" else torch.float32
     print(f"device={device} torch={torch.__version__}", flush=True)
 
     code_path = snapshot_download(repo_id=CODE_REPO, repo_type="dataset")

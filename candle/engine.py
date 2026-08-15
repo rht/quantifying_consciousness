@@ -209,14 +209,20 @@ class PerturbationEngine:
             )
             tokens = torch.empty(batch, T, dtype=torch.long)
 
+            def store(dst, hs):
+                # clamp into fp16 range so bf16 values > 65504 do not become
+                # inf in the stored trace (clamp is deterministic and
+                # identical across clean/perturbed runs).
+                for l in range(self.n_layers):
+                    dst[:, l, :] = (
+                        hs[l + 1][:, -1, :].float().clamp(-65504.0, 65504.0)
+                    ).to(torch.float16).cpu()
+
             # --- prompt forward (pulse applied here) ---
             out = self.model(ids, output_hidden_states=True, use_cache=True)
             hook_state["active"] = False  # transient: never re-applied
             past = out.past_key_values
-            for l in range(self.n_layers):
-                resid[:, l, 0, :] = out.hidden_states[l + 1][:, -1, :].to(
-                    torch.float16
-                ).cpu()
+            store(resid[:, :, 0, :], out.hidden_states)
             tokens[:, 0] = ids[:, -1].cpu()
             next_ids = out.logits[:, -1, :].argmax(dim=-1, keepdim=True)
 
@@ -229,10 +235,7 @@ class PerturbationEngine:
                     use_cache=True,
                 )
                 past = out.past_key_values
-                for l in range(self.n_layers):
-                    resid[:, l, t, :] = out.hidden_states[l + 1][:, -1, :].to(
-                        torch.float16
-                    ).cpu()
+                store(resid[:, :, t, :], out.hidden_states)
                 tokens[:, t] = next_ids[:, 0].cpu()
                 next_ids = out.logits[:, -1, :].argmax(dim=-1, keepdim=True)
         finally:
@@ -261,6 +264,11 @@ class PerturbationEngine:
         (PLAN section 9) before any Delta is trusted."""
         a = self.capture_clean(prompt, gen_tokens=gen_tokens, seed=0)
         b = self.capture_clean(prompt, gen_tokens=gen_tokens, seed=0)
+        if not np.isfinite(a.resid.astype(np.float32)).all():
+            raise AssertionError(
+                f"non-finite activations in clean trace for {self.model_name} "
+                f"(dtype {self.dtype}): numerical overflow -- use bfloat16"
+            )
         if not np.array_equal(a.resid, b.resid):
             raise AssertionError(
                 f"nondeterministic traces for {self.model_name}: "

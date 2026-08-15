@@ -15,7 +15,7 @@ def engine():
     return PerturbationEngine(
         MODEL,
         device="cuda" if torch.cuda.is_available() else "cpu",
-        dtype=torch.float32 if not torch.cuda.is_available() else torch.float16,
+        dtype=torch.float32 if not torch.cuda.is_available() else torch.bfloat16,
     )
 
 
