@@ -40,6 +40,7 @@ from huggingface_hub import HfApi, snapshot_download
 
 CODE_REPO = "su3su2u1/candle-code"
 RESULTS_REPO = "su3su2u1/candle-results"
+OUTDIR = "/tmp/candle_out"
 
 
 def fetch_code():
@@ -136,6 +137,24 @@ def run_model(spec, prompts, args, device, dtype):
     # --- pooled null threshold: 99th pct per (layer, offset) cell ---
     theta = null_threshold(np.concatenate(all_sham, axis=0), q=99.0)
 
+    # --- persist raw per-trial Delta matrices + null for offline re-analysis
+    # (size-robust PCI variants, B-matrix heatmaps). float16 deltas:
+    # [n_prompts, n_trials, L, T] is a few MB per model.
+    os.makedirs(OUTDIR, exist_ok=True)
+    np.savez_compressed(
+        os.path.join(OUTDIR, f"matrices_{label.replace('/', '_')}.npz"),
+        deltas=np.stack([pd_ for _, pd_, _, _ in per_prompt]).astype(np.float16),
+        sham_deltas=np.stack(all_sham).astype(np.float16),
+        theta=theta.astype(np.float32),
+        prompt_ids=np.array([p["id"] for p, _, _, _ in per_prompt]),
+        diverged_at=np.array(
+            [[-1 if d is None else d for d in div] for _, _, div, _ in per_prompt],
+            dtype=np.int32),
+        n_layers=eng.n_layers, d_model=eng.d_model,
+        pulse_layer=eng.pulse_layer, median_norm=eng.median_norm,
+        label=label, condition=condition,
+    )
+
     rows = []
     for p, pert_deltas, div, _ in per_prompt:
         for i in range(args.n_trials):
@@ -206,7 +225,7 @@ def main():
 def _save_and_maybe_upload(all_rows, timings, args, final):
     from candle.stats import bootstrap_ci
 
-    outdir = "/tmp/candle_out"
+    outdir = OUTDIR
     os.makedirs(outdir, exist_ok=True)
     df = pd.DataFrame(all_rows)
     df.to_parquet(os.path.join(outdir, "pci.parquet"), index=False)
