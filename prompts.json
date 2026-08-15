@@ -1,0 +1,25 @@
+{
+  "seed": 0,
+  "prompts": [
+    {"id": 0, "register": "narrative", "text": "The lighthouse keeper climbed the spiral stairs for the last time, carrying a lantern and a letter he had never sent. At the top, he looked out over the grey water and"},
+    {"id": 1, "register": "narrative", "text": "When the train finally stopped, Mira stepped onto the empty platform. The station clock had been frozen at 3:17 for as long as anyone could remember. She"},
+    {"id": 2, "register": "narrative", "text": "The old cartographer spread the map across the table and pointed to a blank region near the coast. \"No one who went there,\" he said quietly, \"ever"},
+    {"id": 3, "register": "narrative", "text": "Snow had fallen all night on the observatory. By morning, the dome was sealed shut, and the astronomer realized the only record of the comet was"},
+    {"id": 4, "register": "reasoning", "text": "If all bloops are razzies, and some razzies are lazzies, can we conclude that some bloops are lazzies? Let's think step by step. First,"},
+    {"id": 5, "register": "reasoning", "text": "A farmer has 17 sheep. All but 9 run away. To determine how many sheep remain, we should note that the phrase \"all but 9\" means"},
+    {"id": 6, "register": "reasoning", "text": "To estimate how many piano tuners work in Chicago, we can use a Fermi estimate. Start with the population of Chicago, which is about"},
+    {"id": 7, "register": "reasoning", "text": "Consider a two-pan balance and nine coins, one of which is heavier. The minimum number of weighings needed to find the heavy coin is determined by observing that each weighing"},
+    {"id": 8, "register": "dialogue", "text": "\"Did you bring the keys?\" asked Tom.\n\"I thought you had them,\" said Ana.\n\"Then how are we supposed to get in?\"\nAna paused and said, \""},
+    {"id": 9, "register": "dialogue", "text": "Customer: Hi, I ordered a laptop two weeks ago and it still hasn't arrived.\nAgent: I'm sorry to hear that. Could you give me your order number?\nCustomer:"},
+    {"id": 10, "register": "dialogue", "text": "Interviewer: Tell me about a time you had to solve a difficult problem under pressure.\nCandidate: Sure. Last year, our main database went down during"},
+    {"id": 11, "register": "dialogue", "text": "Teacher: Who can tell me why the sky is blue?\nStudent: Is it because the ocean reflects onto it?\nTeacher: That's a common guess, but actually"},
+    {"id": 12, "register": "code", "text": "def fibonacci(n):\n    \"\"\"Return the n-th Fibonacci number using iteration.\"\"\"\n    a, b = 0, 1\n    for _ in range(n):"},
+    {"id": 13, "register": "code", "text": "# Python function to check whether a string is a palindrome,\n# ignoring case and non-alphanumeric characters.\ndef is_palindrome(s):"},
+    {"id": 14, "register": "code", "text": "import numpy as np\n\ndef normalize_rows(matrix):\n    \"\"\"Normalize each row of a 2D array to unit L2 norm.\"\"\"\n    norms ="},
+    {"id": 15, "register": "code", "text": "SELECT customer_id, COUNT(*) AS order_count\nFROM orders\nWHERE order_date >= '2024-01-01'\nGROUP BY"},
+    {"id": 16, "register": "list", "text": "Packing checklist for a week-long hiking trip:\n1. Tent\n2. Sleeping bag\n3. Water filter\n4."},
+    {"id": 17, "register": "list", "text": "The planets of the solar system in order from the sun: Mercury, Venus, Earth, Mars,"},
+    {"id": 18, "register": "list", "text": "Steps to make a basic sourdough loaf:\nStep 1: Feed the starter and wait until it doubles.\nStep 2: Mix flour, water, and salt.\nStep 3:"},
+    {"id": 19, "register": "list", "text": "Top programming languages by popularity in 2024:\n1. Python\n2. JavaScript\n3. TypeScript\n4."}
+  ]
+}
