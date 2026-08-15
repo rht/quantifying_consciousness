@@ -101,7 +101,8 @@ def ignition_latency(B: np.ndarray, layer_min: int) -> int:
 
 def logistic4(x, base, amp, x0, s):
     """4-parameter logistic in x = ln(k). Hill coefficient n = 1/s."""
-    return base + amp / (1.0 + np.exp(-(x - x0) / s))
+    z = np.clip(-(np.asarray(x, dtype=np.float64) - x0) / s, -500.0, 500.0)
+    return base + amp / (1.0 + np.exp(z))
 
 
 def fit_logistic(x: np.ndarray, y: np.ndarray):
