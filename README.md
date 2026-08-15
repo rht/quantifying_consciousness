@@ -111,3 +111,42 @@ Outputs: `<run-name>/isi.parquet` (per-(model,prompt,trial,k) rows: E,
 E_beh, latency — raw curves, refittable locally without GPU) and
 `<run-name>/summary.json` (per-model fits, ISI + delta_aic with
 prompt-bootstrap CIs, latency-by-k).
+
+## Phase 3: TIH (Temporal Integration Horizon)
+
+`candle/tih.py` (numpy/scipy-only) + `engine.capture_ext` (torch) +
+`jobs/run_tih.py`. Isolates *internal* temporal integration from memory
+laundered through emitted tokens via the **KV-clamp** protocol: the pulse
+(k=1.0, covariance-matched) enters the KV cache at the pulse position, but
+every generation step teacher-forces the clean token stream, so the visible
+context is identical to clean and the only carrier of the perturbation is
+internal KV state. Clamping is done step-by-step through the KV cache (not
+one big forward), so every kernel shape matches the free-running path — the
+in-job hard gate asserts, per prompt, that the zero-pulse clamped row
+reproduces the free-run clean trace **bitwise**.
+
+Per (model, prompt, trial) and protocol (unclamped | clamped | P7
+`lobotomy` = clamped + generation-step attention masked off positions ≤
+pulse position, which must collapse TIH to ≈0):
+
+- `D(tau)` = final-layer L2 distance to the same-condition clean row,
+  normalized by the scalar median clean norm;
+- `KL(tau)` = next-token KL(perturbed ‖ clean) per offset.
+
+Fits (local, `candle.tih`): `D(tau) ≈ A·exp(−tau/lam) + c` (multi-start,
+bounded, AIC-vs-constant flat flag, window censoring flag) → **TIH = lam**;
+`TIH50` = tau where KL falls to 50% of its tau=1 value (nonparametric).
+
+Full run (GPU):
+
+```
+hf jobs uv run --flavor l4x1 --secrets HF_TOKEN --timeout 2h -d \
+  jobs/run_tih.py \
+  --models EleutherAI/pythia-70m,EleutherAI/pythia-410m,EleutherAI/pythia-1.4b,EleutherAI/pythia-2.8b,random:EleutherAI/pythia-410m \
+  --n-prompts 20 --n-trials 20 --T 64 --run-name tih-full-1
+```
+
+Outputs: `<run-name>/tih.parquet` (per-trial fit rows), per-model
+`curves_*.npz` (per-trial D(tau) and KL(tau) curves — refittable locally),
+`summary.json` (per-model per-protocol lam and TIH50 with prompt-bootstrap
+CIs, mean curves).
