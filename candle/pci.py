@@ -78,6 +78,105 @@ def casali_pci(B: np.ndarray) -> tuple[float, float]:
     return pci, p
 
 
+def shuffle_pci(
+    B: np.ndarray,
+    n_shuffles: int = 20,
+    seed: int = 0,
+    mode: str = "full",
+) -> dict:
+    """Shuffle-surrogate-normalized PCI: PCI_ss = c_LZ(B) / mean_i c_LZ(pi_i(B)).
+
+    Motivation: Casali's analytic normalization L*T*H(p)/log2(L*T) is an
+    *asymptotic* upper bound on c_LZ; for finite matrices LZ76 has a strong
+    size-dependent bias (small sequences sit far below the bound), so raw
+    Casali-normalized PCI is not comparable across models with different
+    n_layers. Normalizing by the *empirical* complexity of shuffled surrogates
+    of B itself cancels the finite-size bias exactly, because numerator and
+    denominator share n = L*T and p.
+
+    Shuffle mode -- why "full" is the principled default:
+      The surrogate must answer "how complex is B relative to a maximally
+      unstructured matrix of identical size and identical number of active
+      cells?"  A full permutation of all L*T cells is exactly that null: it
+      preserves n and p and destroys everything else, so the ratio isolates
+      spatiotemporal structure from finite-size LZ bias. Marginal-preserving
+      shuffles ("row": permute within each layer, preserving per-layer rates;
+      "col": permute within each time-slice, preserving the temporal activity
+      envelope) condition the null on the marginals -- but *which* layers
+      respond and *when* activity peaks is itself part of the evoked
+      response's organization that PCI is supposed to credit; conditioning on
+      it silently subtracts real signal from the score. They are kept as
+      diagnostics only. Precedent: Schartner et al. 2015 (PLoS ONE) normalize
+      multichannel Lempel-Ziv (LZc) by exactly this kind of shuffled
+      surrogate for EEG under propofol.
+
+    Interpretation: iid-noise-like B -> PCI_ss ~= 1 by construction;
+    structured (compressible) propagation -> PCI_ss < 1; values slightly > 1
+    are chance-level anti-compressibility. Degenerate B (p in {0,1}) -> 0.0.
+
+    Returns dict with pci_ss, p, c_obs, c_shuf_mean, c_shuf_std.
+    """
+    B = np.asarray(B)
+    if B.ndim != 2:
+        raise ValueError("B must be 2-D [n_layers, T]")
+    if mode not in ("full", "row", "col"):
+        raise ValueError(f"unknown shuffle mode {mode!r}")
+    p = float(B.mean())
+    out = dict(pci_ss=0.0, p=p, c_obs=0, c_shuf_mean=float("nan"),
+               c_shuf_std=float("nan"))
+    if p <= 0.0 or p >= 1.0 or B.size < 2:
+        return out
+    c_obs = lz76_complexity(casali_scan(B))
+    rng = np.random.default_rng(seed)
+    c_shuf = np.empty(n_shuffles, dtype=np.float64)
+    for i in range(n_shuffles):
+        if mode == "full":
+            S = rng.permutation(B.ravel()).reshape(B.shape)
+        elif mode == "row":  # permute within each layer row (over time)
+            S = np.stack([rng.permutation(row) for row in B])
+        else:  # "col": permute within each time-slice (over layers)
+            S = np.stack([rng.permutation(col) for col in B.T]).T
+        c_shuf[i] = lz76_complexity(casali_scan(S))
+    out.update(c_obs=int(c_obs), c_shuf_mean=float(c_shuf.mean()),
+               c_shuf_std=float(c_shuf.std()))
+    out["pci_ss"] = float(c_obs / c_shuf.mean()) if c_shuf.mean() > 0 else 0.0
+    return out
+
+
+def common_grid(B: np.ndarray, n_layers_out: int = 6) -> np.ndarray:
+    """Subsample the layer axis of B [L, T] to a fixed n_layers_out grid.
+
+    Rows are picked at evenly spaced depth fractions (endpoints included),
+    so every model is represented by the same relative depths. Subsampling
+    (rather than interpolating or OR-pooling layer bands) is the principled
+    choice for a binary significance matrix: each surviving cell is still a
+    single (layer, tau) response judged against its own per-cell null
+    threshold, with unchanged marginal statistics -- whereas OR-pooling k
+    layers per band inflates p by an L-dependent amount (big models pool
+    more layers per band), re-introducing exactly the cross-model confound
+    this variant exists to remove, and interpolation destroys binarity.
+    Identity when L == n_layers_out.
+    """
+    B = np.asarray(B)
+    if B.ndim != 2:
+        raise ValueError("B must be 2-D [n_layers, T]")
+    L = B.shape[0]
+    if L < n_layers_out:
+        raise ValueError(f"n_layers={L} < n_layers_out={n_layers_out}")
+    idx = np.round(np.linspace(0, L - 1, n_layers_out)).astype(int)
+    return B[idx]
+
+
+def common_grid_pci(B: np.ndarray, n_layers_out: int = 6) -> tuple[float, float]:
+    """Casali-normalized PCI on the fixed-size common layer grid.
+
+    All models are scored on identical matrix shapes [n_layers_out, T], so
+    the finite-size LZ bias is equal across models and cancels in comparison.
+    Returns (pci, p) as in casali_pci.
+    """
+    return casali_pci(common_grid(B, n_layers_out))
+
+
 def pci_from_traces(
     h_clean: np.ndarray,
     h_pert: np.ndarray,
