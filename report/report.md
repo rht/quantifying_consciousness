@@ -39,9 +39,9 @@ We deliberately do **not** aggregate the three indices into a single scalar. Bay
 ## 2. Prior art and novelty
 
 - **Casali et al. 2013 (Sci Transl Med)** — the original PCI: TMS pulse → EEG → binarize significant sources against a null → Lempel-Ziv complexity, validated across wake/sleep/anesthesia/vegetative states. We port the *recipe*, not just the vibe: transient pulse, evoked-response statistics against a matched sham null, per-source significance thresholds, LZ76 on the binarized spatiotemporal matrix, Casali's normalization. To our knowledge no one has run this faithful pipeline on transformer residual streams as a standardized cross-model index.
-- **arXiv 2601.11622 (Jan 2026), "Dynamical Systems Analysis Reveals Functional Regimes in LLMs"** — the closest prior art for PCI-in-LLMs. They add persistent Gaussian noise to *weights* ("damage") and analyze the complexity/metastability of *spontaneous* generation dynamics. We differ in all three load-bearing choices: (a) transient *activation* perturbation — the true TMS analog — not persistent weight damage; (b) *evoked-response* statistics against a matched null, per Casali; (c) an index engineered for cross-model comparison with a validation ladder. Ours is the "evoked" complement to their "spontaneous/lesion" approach; our planned `weight_noise` anesthesia condition bridges directly to their damage condition.
-- **Anthropic, July 2026 (J-space / J-lens)** — motivation, not competition: they established workspace **existence** in one closed model. They measured no dose-response nonlinearity, no ignition threshold, no scaling. ISI quantifies workspace **dynamics** comparatively on open weights; as of an August 2026 search, dose-response ignition sharpness in LLMs has no prior art.
-- **Anthropic 2025 concept-injection introspection** — explicitly out of scope: it is self-report-based (and a listed replication task in this sprint's Track 3). Our ground truth is mechanistic.
+- **Ugail & Howard 2026 (arXiv:2601.11622), "Dynamical Systems Analysis Reveals Functional Regimes in Large Language Models"** — the closest prior art for consciousness-metric dynamics in LLMs. They compute a composite temporal-integration/metastability metric on activation time-series during free autoregressive generation in GPT-2-medium, comparing intact regimes (structured reasoning, forced repetition, high-temperature sampling) against persistently degraded ones (attention-head pruning, weight-noise injection). We differ in all three load-bearing choices: (a) transient *activation* perturbation — the true TMS analog — not persistent weight damage; (b) *evoked-response* statistics against a matched null, per Casali; (c) indices engineered for *cross-model* comparison with a validation ladder, where theirs is a single-model (GPT-2-medium) regime classifier. Ours is the "evoked" complement to their "spontaneous/lesion" approach; our planned `weight_noise` anesthesia condition bridges directly to their weight-noise regime.
+- **Gurnee et al. 2026 (Anthropic; arXiv:2607.15495), "Verbalizable Representations Form a Global Workspace in Language Models" (J-space / Jacobian lens)** — motivation, not competition: they established workspace **existence** in one closed model. They measured no dose-response nonlinearity, no ignition threshold, no scaling. ISI quantifies workspace **dynamics** comparatively on open weights; as of an August 2026 search, dose-response ignition sharpness in LLMs has no prior art.
+- **Lindsey 2025 (Anthropic), "Emergent Introspective Awareness in Large Language Models"** (concept-injection introspection) — explicitly out of scope: it is self-report-based (and a listed replication task in this sprint's Track 3). Our ground truth is mechanistic.
 - **Butlin, Long et al. 2023** — the indicator-property checklist we quantify (Section 1.3).
 - **Tononi / IIT** — IIT purists assign feedforward systems φ ≈ 0 a priori. We take the clinician's route: PCI is the *empirical proxy* that sidesteps exact-φ intractability, exactly as in clinical practice, and the autoregressive loop gives a transformer-in-deployment a recurrence that the pure feedforward objection ignores (Section 7).
 - **Schartner et al. 2015 (PLoS ONE)** — precedent for our shuffle-surrogate normalization of multichannel Lempel-Ziv complexity (used for EEG under propofol); we adopt the same construction to remove finite-size LZ bias across model depths (Section 5.1).
@@ -108,7 +108,7 @@ Predictions P1-P7 were written into `PLAN.md` before any data were collected.
 | P2 | Random-init model floors PCI | **Fails as stated, with clean dissociations** — untrained ≠ noise on complexity, but random-init separates from its trained twin on extent, persistence, and common-grid differentiation (Section 5.1.2) |
 | P3 | Anesthesia reduces PCI dose-dependently | **[PENDING: anesthesia results]** |
 | P4 | Larger models show sigmoidal E(k) (ignition); tiny and random-init models do not | **Supported** — ΔAIC ≈ +70-76 and ISI ≈ 3.3-3.6 at 1.4B/2.8B; 70M flat; random-init dissociates on threshold, amplitude, and sharpness (Section 5.2) |
-| P5 | Base vs. instruct models differ in ignition threshold | **Pending** (base/instruct pair not yet run; cut-list candidate) |
+| P5 | Base vs. instruct models differ in ignition threshold | **Pending — run in progress** (Qwen2.5-7B base vs. instruct, ISI protocol) |
 | P6 | TIH grows with scale; random-init ≈ 0-1 tokens | **[PENDING: TIH results]** |
 | P7 | KV lobotomy collapses TIH to ≈ 0 | **[PENDING: TIH results]** |
 
@@ -277,15 +277,13 @@ A quantitative harness invites misuse as a **consciousness certificate**, in bot
 
 ## References
 
-- Bayne, T., Hohwy, J., & Owen, A. M. (2016). Are there levels of consciousness? *Trends in Cognitive Sciences*, 20(6).
+- Bayne, T., Hohwy, J., & Owen, A. M. (2016). Are there levels of consciousness? *Trends in Cognitive Sciences*, 20(6), 405–413.
 - Butlin, P., Long, R., et al. (2023). Consciousness in Artificial Intelligence: Insights from the Science of Consciousness. *arXiv:2308.08708*.
-- Casali, A. G., et al. (2013). A theoretically based index of consciousness independent of sensory processing and behavior. *Science Translational Medicine*, 5(198).
-- Dehaene, S., & Changeux, J.-P. (2011). Experimental and theoretical approaches to conscious processing. *Neuron*, 70(2).
-- [Anthropic, 2025]. Concept-injection introspection in language models. *(Anthropic research post; self-report-based introspection probing.)*
-- [Anthropic, July 2026]. Verbalizable Representations Form a Global Workspace in Language Models. *(J-space / J-lens.)*
-- [arXiv 2601.11622, Jan 2026]. Dynamical Systems Analysis Reveals Functional Regimes in LLMs.
-- Kaspar, F., & Schuster, H. G. (1987). Easily calculable measure for the complexity of spatiotemporal patterns. *Physical Review A*, 36(2).
-- Oizumi, M., Albantakis, L., & Tononi, G. (2014). From the phenomenology to the mechanisms of consciousness: IIT 3.0. *PLoS Computational Biology*, 10(5).
-- Schartner, M., et al. (2015). Complexity of multi-dimensional spontaneous EEG decreases during propofol induced general anaesthesia. *PLoS ONE*, 10(8).
-
-*[Note to finalizer: the two Anthropic entries and arXiv 2601.11622 need exact titles/URLs confirmed before submission.]*
+- Casali, A. G., et al. (2013). A theoretically based index of consciousness independent of sensory processing and behavior. *Science Translational Medicine*, 5(198), 198ra105.
+- Dehaene, S., & Changeux, J.-P. (2011). Experimental and theoretical approaches to conscious processing. *Neuron*, 70(2), 200–227.
+- Gurnee, W., Sofroniew, N., Pearce, A., Piotrowski, M., Kauvar, I., Chen, R., Soligo, A., Bogdan, P., Ong, E., Wang, R., Thompson, B., Abrahams, D., Kantamneni, S., Ameisen, E., Batson, J., & Lindsey, J. (2026). Verbalizable Representations Form a Global Workspace in Language Models. *arXiv:2607.15495* (July 16, 2026). https://arxiv.org/abs/2607.15495
+- Lindsey, J. (2025). Emergent Introspective Awareness in Large Language Models. *Transformer Circuits Thread* (October 2025). https://transformer-circuits.pub/2025/introspection/index.html (also *arXiv:2601.01828*)
+- Ugail, H., & Howard, N. (2026). Dynamical Systems Analysis Reveals Functional Regimes in Large Language Models. *arXiv:2601.11622* (January 11, 2026). https://arxiv.org/abs/2601.11622
+- Kaspar, F., & Schuster, H. G. (1987). Easily calculable measure for the complexity of spatiotemporal patterns. *Physical Review A*, 36(2), 842–848.
+- Oizumi, M., Albantakis, L., & Tononi, G. (2014). From the phenomenology to the mechanisms of consciousness: IIT 3.0. *PLoS Computational Biology*, 10(5), e1003588.
+- Schartner, M., et al. (2015). Complexity of multi-dimensional spontaneous EEG decreases during propofol induced general anaesthesia. *PLoS ONE*, 10(8), e0133532.
