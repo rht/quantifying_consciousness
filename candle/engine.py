@@ -104,6 +104,7 @@ class PerturbationEngine:
         dtype=torch.float16,
         random_init: bool = False,
         pulse_layer_frac: float = 0.4,
+        chat_template: bool = False,
     ):
         # warn_only: prefer deterministic kernels everywhere they exist, but
         # do not hard-crash on ops lacking one -- assert_deterministic() is
@@ -113,7 +114,12 @@ class PerturbationEngine:
         self.device = device
         self.dtype = dtype
         self.random_init = random_init
+        self.chat_template = chat_template
         self.tokenizer = AutoTokenizer.from_pretrained(model_name)
+        if chat_template and self.tokenizer.chat_template is None:
+            raise ValueError(
+                f"chat_template=True but {model_name} has no chat template"
+            )
         if random_init:
             config = AutoConfig.from_pretrained(model_name)
             config._attn_implementation = "eager"
@@ -155,7 +161,16 @@ class PerturbationEngine:
         centered = acts - mu
         cov = centered.T @ centered / max(len(centered) - 1, 1)
         cov += 1e-4 * np.trace(cov) / self.d_model * np.eye(self.d_model)
-        self._cov_chol = np.linalg.cholesky(cov).astype(np.float64)
+        try:
+            self._cov_chol = np.linalg.cholesky(cov).astype(np.float64)
+        except np.linalg.LinAlgError:
+            # Extreme activation outliers (e.g. Qwen2 attention-sink
+            # tokens) can leave cov numerically indefinite even after the
+            # ridge. Fall back to an eigen square root: any S with
+            # S S^T = cov samples the same N(0, cov) via z @ S.T.
+            w, v = np.linalg.eigh((cov + cov.T) / 2.0)
+            w = np.clip(w, 0.0, None)
+            self._cov_chol = (v * np.sqrt(w)).astype(np.float64)
 
     def sample_directions(
         self, n: int, seed: int, mode: str = "cov"
@@ -176,7 +191,19 @@ class PerturbationEngine:
     # ------------------------------------------------------------------ #
 
     def _encode(self, prompt: str) -> torch.Tensor:
-        ids = self.tokenizer(prompt, return_tensors="pt").input_ids
+        """Tokenize a prompt. With chat_template=True (instruct models,
+        PLAN section 9), wrap the prompt as a single user turn with the
+        generation prompt appended, so the last prompt token -- the pulse
+        site -- is the final token of the assistant-header, the analog of
+        the base model's last raw-prompt token."""
+        if self.chat_template:
+            ids = self.tokenizer.apply_chat_template(
+                [{"role": "user", "content": prompt}],
+                add_generation_prompt=True,
+                return_tensors="pt",
+            )
+        else:
+            ids = self.tokenizer(prompt, return_tensors="pt").input_ids
         return ids.to(self.device)
 
     @torch.no_grad()

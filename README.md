@@ -159,3 +159,49 @@ Outputs: `<run-name>/tih.parquet` (per-trial fit rows), per-model
 `curves_*.npz` (per-trial D(tau) and KL(tau) curves — refittable locally),
 `summary.json` (per-model per-protocol lam and TIH50 with prompt-bootstrap
 CIs, mean curves).
+
+## Phase 4: anesthesia validation ladder
+
+`candle/anesthesia.py` (numpy helpers testable locally; torch wrappers
+exercised in-job) + `jobs/run_anesthesia.py`. One model (pythia-410m), the
+double-dissociation condition pair from PLAN §7, plus an in-job baseline:
+
+- `attn_dropout(p)`, p ∈ {0.1, 0.3, 0.5, 0.7} — forward-pre-hook on each
+  attention block's output projection zeroing the pre-projection channels
+  of round(p·H) heads per layer (head-major layout; fixed subsets per
+  seed, **nested across doses**).
+- `context_amnesia(w)`, w ∈ {32, 8, 2} — forward-pre-hook on each
+  attention module editing the 4-D causal mask so every query attends at
+  most the last w positions (self included).
+
+Per condition × dose the job re-runs the determinism + zero-pulse gates,
+recalibrates the pulse (`fit_directions`) under the condition, and
+measures all three indices: PCI (k=1.0, sham null, per-trial Casali PCI +
+shuffle-surrogate PCI_ss), ISI (reduced 8-point k-grid in [0.01, 8]), and
+TIH (KV-clamp, unclamped + clamped, per-prompt bitwise clamp gate).
+Wrapper-specific gates run once at start: amnesia(w=1e9) ==
+unwrapped **bitwise**; channel-zeroing == weight-column-zeroing bitwise;
+sliding window == explicit 4-D input mask (bitwise on the prompt
+forward); cached-vs-uncached windowed generation alignment. (The HF
+`head_mask` layout probe is auto-skipped on transformers 4.57.x, where the
+GPTNeoX head_mask path is broken — it builds an additive min-mask but
+multiplies it into the attention weights; the head-major layout is
+asserted from the installed source instead.)
+
+Full run (GPU):
+
+```
+hf jobs uv run --flavor l4x1 --secrets HF_TOKEN --timeout 2h -d \
+  jobs/run_anesthesia.py --model EleutherAI/pythia-410m --run-name anes-full-1
+```
+
+Outputs: `<run-name>/{pci,isi,tih}.parquet` (rows tagged
+condition/dose), per-condition `matrices_*.npz` + `curves_*.npz`,
+`summary.json` (per-condition-dose bootstrap CIs). Local analysis:
+
+```
+python3 scripts/analyze_anesthesia.py --run results/anes-full-1
+```
+
+writes `results/figures/anesthesia_dose_response.png`; findings in
+`results/anesthesia_analysis.md`.

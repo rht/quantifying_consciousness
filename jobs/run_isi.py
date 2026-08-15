@@ -23,7 +23,12 @@ The lowest-k rows (default k=0.05) double as the sham null: the per-cell
 binarization threshold theta is the 99th percentile of their deltas pooled
 over prompts and trials (no separate sham batch is run).
 
-Model specs: plain HF ids, or "random:<hf_id>" for a random-init control.
+Model specs: plain HF ids, "random:<hf_id>" for a random-init control, or
+"chat:<hf_id>" to wrap each prompt with the tokenizer's chat template
+(user role + generation prompt) -- required for instruct models so base
+vs instruct comparisons are not confounded (PLAN section 9). The pulse
+site stays "last prompt token", i.e. the final token of the templated
+assistant header.
 
 Example (smoke):
   hf jobs uv run --flavor cpu-upgrade --secrets HF_TOKEN jobs/run_isi.py \
@@ -32,6 +37,7 @@ Example (smoke):
 """
 
 import argparse
+import gc
 import json
 import os
 import sys
@@ -94,7 +100,8 @@ def run_model(spec, prompts, k_grid, args, device, dtype):
     from candle.pci import binarize, delta_matrix, null_threshold
 
     random_init = spec.startswith("random:")
-    hf_id = spec.split(":", 1)[1] if random_init else spec
+    chat = spec.startswith("chat:")
+    hf_id = spec.split(":", 1)[1] if (random_init or chat) else spec
     condition = "random_init" if random_init else "trained"
     label = f"random-init-{hf_id.split('/')[-1]}" if random_init else hf_id
 
@@ -102,8 +109,13 @@ def run_model(spec, prompts, k_grid, args, device, dtype):
     print(f"[{label}] loading (device={device}, dtype={dtype}) ...", flush=True)
     eng = PerturbationEngine(
         hf_id, device=device, dtype=dtype, random_init=random_init,
-        pulse_layer_frac=args.pulse_layer_frac,
+        pulse_layer_frac=args.pulse_layer_frac, chat_template=chat,
     )
+    if chat:
+        n_raw = len(eng.tokenizer(prompts[0]["text"]).input_ids)
+        n_tmpl = eng._encode(prompts[0]["text"]).shape[1]
+        print(f"[{label}] chat template ON: prompt 0 tokens "
+              f"{n_raw} raw -> {n_tmpl} templated", flush=True)
     mask, layer_min, fallback = late_distal_mask(
         eng.n_layers, args.T, eng.pulse_layer, tau_min=args.tau_min)
     print(f"[{label}] n_layers={eng.n_layers} d_model={eng.d_model} "
@@ -178,6 +190,7 @@ def run_model(spec, prompts, k_grid, args, device, dtype):
                 B = binarize(delta, theta)
                 rows.append(dict(
                     model=label, hf_id=hf_id, condition=condition,
+                    chat_template=chat,
                     prompt_id=pid, register=p["register"], trial=it,
                     ik=ik, k=float(k),
                     E=broadcast_extent(B, mask),
@@ -197,9 +210,17 @@ def run_model(spec, prompts, k_grid, args, device, dtype):
 
     wall = time.time() - t0
     print(f"[{label}] done in {wall:.0f}s", flush=True)
+    # free the model before the next one loads: del alone leaves the
+    # weights resident (reference cycles in the module graph) -- collect
+    # cycles first, then release cached blocks. Without this, back-to-back
+    # 7B models OOM a 24GB card at the second load.
+    eng.model = eng.layers = None
     del eng
+    gc.collect()
     if device == "cuda":
         torch.cuda.empty_cache()
+        print(f"[{label}] freed; cuda allocated now "
+              f"{torch.cuda.memory_allocated() / 2**30:.2f} GiB", flush=True)
     return rows, {"label": label, "wall_s": wall}
 
 
