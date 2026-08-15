@@ -195,6 +195,26 @@ def make_figure(summary, out_path):
             ax.axhline(1.0, color=MUTED, linewidth=1.0, linestyle=(0, (4, 3)))
             ax.text(0.99, 1.0, "iid noise = 1.0", transform=ax.get_yaxis_transform(),
                     ha="right", va="bottom", fontsize=7, color=MUTED)
+        if mkey == "isi":
+            # upper CI bounds are censored at the fit bound (s >= 1e-3
+            # -> ISI <= 1000); log scale keeps the points readable
+            ax.set_yscale("log")
+            ax.text(0.02, 0.02, "log scale; CI upper bounds censored at\n"
+                    "the fit bound ISI = 1000", transform=ax.transAxes,
+                    fontsize=6.5, color=MUTED, va="bottom")
+        if mkey == "tih50_clamped":
+            # mechanistic reference: the attention window itself
+            xs_a, _, _, _, labels_a = data["context_amnesia"][mkey]
+            for x, lab in zip(xs_a, labels_a):
+                if lab.startswith("w="):
+                    w = float(lab[2:])
+                    ax.plot([x], [w], marker="D", markersize=6,
+                            markerfacecolor="none",
+                            markeredgecolor=MUTED, markeredgewidth=1.2,
+                            linestyle="none", zorder=2)
+            ax.text(0.02, 0.96, "$\\diamond$ = attention window w",
+                    transform=ax.transAxes, fontsize=7, color=MUTED,
+                    va="top")
         ax.set_title(title, fontsize=9.5, color=INK, pad=8, loc="left")
         ax.set_xticks(range(n_levels))
         ax.set_xticklabels(tick_labels)
