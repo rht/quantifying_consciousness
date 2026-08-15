@@ -55,11 +55,29 @@ hf jobs uv run --flavor l4x1 --secrets HF_TOKEN --timeout 4h -d \
 ```
 
 Results land in the `su3su2u1/candle-results` dataset repo under
-`<run-name>/pci.parquet` + `<run-name>/summary.json`:
+`<run-name>/pci.parquet` + `<run-name>/summary.json` + per-model
+`matrices_*.npz` (per-trial Δ matrices + null threshold — everything
+needed for offline re-analysis):
 
 ```
 hf download su3su2u1/candle-results --repo-type dataset --local-dir results/
 ```
+
+## Local re-analysis (size-robust PCI, no GPU)
+
+Raw Casali-normalized PCI is not comparable across models with different
+layer counts (finite-size LZ76 bias). `scripts/analyze_phase1.py`
+recomputes every trial from the saved npz with shuffle-surrogate
+normalization (`candle.pci.shuffle_pci`, noise ≡ 1.0 at any size) and the
+fixed 6-layer common grid (`candle.pci.common_grid_pci`), then writes
+`results/phase1_robust_summary.json` and
+`results/figures/pci_scale_curve.png`:
+
+```
+python3 scripts/analyze_phase1.py --run results/phase1-full-3
+```
+
+Findings and interpretation: `results/phase1_analysis.md`.
 
 ## Phase 2: ISI (Ignition Sharpness Index)
 

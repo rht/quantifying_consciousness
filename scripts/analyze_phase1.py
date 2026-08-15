@@ -130,7 +130,7 @@ def make_figure(results: dict, fig_path: Path) -> None:
 
     fig = plt.figure(figsize=(9.6, 6.4), dpi=200)
     gs = fig.add_gridspec(2, 2, height_ratios=[1.15, 1.0], hspace=0.42,
-                          wspace=0.28, left=0.075, right=0.985, top=0.90,
+                          wspace=0.28, left=0.075, right=0.955, top=0.87,
                           bottom=0.09)
 
     def scale_panel(ax, key, title, ylabel):
@@ -173,7 +173,10 @@ def make_figure(results: dict, fig_path: Path) -> None:
 
     # ---- bottom row: mean B-matrix heatmaps, shared color scale ----
     cmap = LinearSegmentedColormap.from_list("blues", [SURFACE, BLUE, BLUE_DEEP])
-    vmax = max(float(results[m]["B_mean_map"].max()) for m, *_ in MODELS)
+    # the tau=0 pulse column is significant by construction (P ~= 1) and
+    # would saturate the shared scale; cap at the post-pulse 99th percentile
+    vmax = max(float(np.percentile(results[m]["B_mean_map"][:, 1:], 99))
+               for m, *_ in MODELS)
     sub = gs[1, :].subgridspec(1, len(MODELS) + 1,
                                width_ratios=[1] * len(MODELS) + [0.06],
                                wspace=0.15)
@@ -200,11 +203,14 @@ def make_figure(results: dict, fig_path: Path) -> None:
     cb.ax.tick_params(labelsize=7, colors=MUTED)
     cb.outline.set_color(GRID)
 
-    fig.suptitle("LLM-PCI across Pythia scale — size-robust normalizations "
-                 "(20 prompts × 20 trials, T=64, 95% bootstrap CI over prompts)",
-                 fontsize=11, x=0.075, ha="left", color=INK)
-    fig.text(0.075, 0.925, "Evoked-response significance maps below: mean of "
-             "binary B over trials; ▸ marks the pulse site.",
+    fig.suptitle("LLM-PCI across Pythia scale — size-robust normalizations",
+                 fontsize=12, x=0.075, y=0.992, ha="left", color=INK)
+    fig.text(0.075, 0.948,
+             "20 prompts × 20 trials, T=64; error bars: 95% bootstrap CI "
+             "over prompts.", fontsize=8, color=INK2)
+    fig.text(0.075, 0.923,
+             "Bottom: evoked-response significance maps, mean of binary B "
+             "over trials (τ=0 pulse column saturates); ▸ = pulse site.",
              fontsize=8, color=INK2)
     fig_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(fig_path)
@@ -248,9 +254,13 @@ def main():
     summary = {}
     for label, name, params, ctl in MODELS:
         r = results[label]
+        M = r["B_mean_map"]
         summary[label] = {
             "name": name, "params": params, "control": ctl,
             "n_layers": r["n_layers"],
+            # echo persistence: mean P(significant) early vs late after pulse
+            "extent_tau_1_8": float(M[:, 1:9].mean()),
+            "extent_tau_33_64": float(M[:, 33:].mean()),
             **{k: [r[k]["mean"], r[k]["lo"], r[k]["hi"]]
                for k in ("pci", "pci_ss", "pci_cg", "pci_ss_row",
                          "pci_ss_col", "mean_B")},
