@@ -12,7 +12,7 @@ Code: `candle/` in this repository. All measurements reproducible for well under
 
 Recent interpretability work has established that consciousness-relevant computational structures *exist* inside large language models — most prominently Anthropic's July 2026 finding of a compact, causally privileged global workspace ("J-space") in Claude. What no one has measured is how such structures **scale**. We present CANDLE, a perturbational measurement harness that ports the logic of clinical consciousness metrics to transformer internals: a single causal-perturbation engine (transient residual-stream pulses, sham-pulse nulls, bitwise-deterministic traces) feeding three theory-grounded indices — **LLM-PCI** (a faithful port of Casali et al.'s Perturbational Complexity Index), **ISI** (Ignition Sharpness Index, a novel dose-response measure of Global Neuronal Workspace-style ignition), and **TIH** (Temporal Integration Horizon, a KV-cache persistence measure of temporal binding). We apply the harness across the Pythia scale ladder (70M-2.8B) plus a random-initialization control, with all predictions pre-registered.
 
-Three headline findings so far. **(1)** Pre-registered prediction P1 fails informatively: size-robust PCI *falls* monotonically with scale — larger models produce evoked responses that are progressively more *structured* (compressible, far from noise), not more LZ-complex; distance-from-noise rises monotonically (0.21 → 0.57). **(2)** P4 is supported: trained models at 1.4B and 2.8B show sharp sigmoidal ignition of global broadcast (ISI ≈ 3.3-3.6, ΔAIC vs. linear ≈ +70-76) with a *shared* ignition threshold near 1.9-2.0× the median residual norm, while the 70M model is flat and the random-init control is qualitatively different on every ignition parameter. **(3)** The temporal profile of ignition is *inverted* relative to the biological GNW signature: supra-threshold pulses reach distal computation instantly (feedforward sweep, latency 0), and it is *sub*-threshold pulses that arrive late (~18-26 tokens) via the autoregressive loop — transformers ignite all-or-none in extent but show no delayed P3b-style late wave. TIH and anesthesia dose-response results are pending and slotted below.
+Three headline findings so far. **(1)** Pre-registered prediction P1 fails informatively: size-robust PCI *falls* monotonically with scale — larger models produce evoked responses that are progressively more *structured* (compressible, far from noise), not more LZ-complex; distance-from-noise rises monotonically (0.21 → 0.57). **(2)** P4 is supported: trained models at 1.4B and 2.8B show sharp sigmoidal ignition of global broadcast (ISI ≈ 3.3-3.6, ΔAIC vs. linear ≈ +70-76) with a *shared* ignition threshold near 1.9-2.0× the median residual norm, while the 70M model is flat and the random-init control is qualitatively different on every ignition parameter. **(3)** The temporal profile of ignition is *inverted* relative to the biological GNW signature: supra-threshold pulses reach distal computation instantly (feedforward sweep, latency 0), and it is *sub*-threshold pulses that arrive late (~18-26 tokens) via the autoregressive loop — transformers ignite all-or-none in extent but show no delayed P3b-style late wave. **(4)** Teacher-forced KV-clamping dissociates internal from output-laundered memory: the genuinely internal temporal horizon is short and scale-saturating (TIH₅₀ ≈ 4–7 tokens, growing 70M → 410M then flat), while free-running perturbation memory compounds to ≈ 10–12 nats by τ = 63 — nearly all long-range influence is laundered through the model's own emitted tokens; a KV-attention lobotomy zeroes the internal channel exactly, and trained models retain a permanent final-layer KV imprint of the pulse (≈ 0.2–0.3 × baseline) even as behavior recovers. Anesthesia dose-response results are pending and slotted below.
 
 ---
 
@@ -109,10 +109,10 @@ Predictions P1-P7 were written into `PLAN.md` before any data were collected.
 | P3 | Anesthesia reduces PCI dose-dependently | **[PENDING: anesthesia results]** |
 | P4 | Larger models show sigmoidal E(k) (ignition); tiny and random-init models do not | **Supported** — ΔAIC ≈ +70-76 and ISI ≈ 3.3-3.6 at 1.4B/2.8B; 70M flat; random-init dissociates on threshold, amplitude, and sharpness (Section 5.2) |
 | P5 | Base vs. instruct models differ in ignition threshold | **Pending — run in progress** (Qwen2.5-7B base vs. instruct, ISI protocol) |
-| P6 | TIH grows with scale; random-init ≈ 0-1 tokens | **[PENDING: TIH results]** |
-| P7 | KV lobotomy collapses TIH to ≈ 0 | **[PENDING: TIH results]** |
+| P6 | TIH grows with scale; random-init ≈ 0-1 tokens | **Partially supported** — internal TIH₅₀ grows 70M → 410M (3.8 → 7.4 tokens) then saturates at ≈ 6 tokens instead of growing monotonically; random-init floors under the absolute-influence reading (0% responsive trials) though its relative decay is slow (Section 5.3) |
+| P7 | KV lobotomy collapses TIH to ≈ 0 | **Supported exactly** — with attention to the pulsed positions masked, D and KL are identically 0.0 at machine precision on all trials (Section 5.3.4) |
 
-Two of the three adjudicated predictions failed. We report them as failures and let the corrected picture stand; both failures are more instructive than their confirmations would have been.
+Of the five adjudicated predictions, two failed, one is partially supported, and two are supported. We report the failures as failures and let the corrected picture stand; they are more instructive than confirmations would have been.
 
 ---
 
@@ -199,21 +199,41 @@ The biological GNW signature is *late* ignition: supra-threshold stimuli trigger
 
 So transformers ignite **all-or-none in extent** — the core GNW nonlinearity — but show **no delayed P3b-style late wave**; their late, stochastic component is *sub*-threshold, an inversion of the biological ordering. Section 6.2 takes up what this means for GNW-satisfaction claims.
 
-### 5.3 TIH: temporal integration horizon
+### 5.3 TIH: the internal memory horizon is short and saturating; apparent long memory is laundered through the page
 
-**[PENDING: TIH results. Slots below.]**
+![Figure 3: TIH decay curves, clamped vs unclamped vs lobotomy](figures/tih_decay.png)
 
-| model | TIH = λ, clamped (tokens) | TIH₅₀ (KL, clamped) | λ unclamped | lobotomy λ |
-|---|---|---|---|---|
-| pythia-70m | [PENDING] | [PENDING] | [PENDING] | [PENDING] |
-| pythia-410m | [PENDING] | [PENDING] | [PENDING] | [PENDING] |
-| pythia-1.4b | [PENDING] | [PENDING] | [PENDING] | [PENDING] |
-| pythia-2.8b | [PENDING] | [PENDING] | [PENDING] | [PENDING] |
-| random-init-410m | [PENDING] | [PENDING] | [PENDING] | [PENDING] |
+**Figure 3:** `report/figures/tih_decay.png` (generated to `results/figures/tih_decay_curves.png` from `results/tih-full-1/`) — per-model mean KL(τ) (top row) and D(τ) (bottom row) on log scale: unclamped (free-running) vs. clamped (KV-only route) vs. the P7 KV-lobotomy (pythia-410m; plotted at the axis floor because it is identically zero). Run `tih-full-1`: 5 models × 20 prompts × 20 trials, k = 1.0, T = 64; 485 s on one L4 (≈ $0.11). The job's hard correctness gate — a zero-pulse clamped row must reproduce the free-running clean trace **bitwise** — passed on all 100 (model, prompt) pairs, so the clamped condition's only degree of freedom is the pulsed KV entry.
 
-**[PENDING: P6 verdict — does clamped λ grow with scale? P7 verdict — does the KV lobotomy collapse λ to ≈ 0? Clamped-vs-unclamped gap — how much temporal integration is internal vs. laundered through emitted tokens? Figure slot: `results/figures/tih_decay.png`, clamped vs. unclamped D(τ) decay curves per model.]**
+| model | TIH₅₀, clamped (tokens) | responsive trials (KL₁ ≥ 0.01 nat) | λ_KL, clamped | TIH₅₀, unclamped | lobotomy |
+|---|---|---|---|---|---|
+| pythia-70m | 3.8 [2.5, 5.9] | 99% | 15.7 [2.0, 97] | > 63 (censored) | — |
+| pythia-410m | **7.4 [4.7, 10.7]** | 81% | 36.4 [7.2, 166] | > 63 (censored) | **0.0 (exact)** |
+| pythia-1.4b | 5.8 [3.6, 8.7] | 85% | 6.9 [1.4, 27] | > 63 (censored) | — |
+| pythia-2.8b | 5.8 [4.1, 7.7] | 84% | 20.4 [14.4, 50] | > 63 (censored) | — |
+| random-init-410m | n/a — 0% responsive | **0%** (KL₁ ≈ 7 × 10⁻⁵) | (18.9 [17.4, 21.1])† | > 63 (censored) | — |
 
-*Note for interpretation once numbers land: the ISI latency result (Section 5.2.3) independently establishes that sub-threshold KV-cache residue can influence computation ~18-26 tokens downstream — suggestive of a nonzero internal horizon in trained large models.*
+*TIH₅₀ = median per-trial τ at which the clamped next-token KL falls to half its τ = 1 value [95% bootstrap CI over prompts]; λ_KL = exponential-decay fit to the mean clamped KL curve (wide CIs — TIH₅₀ is the robust primary statistic). †Random-init's clean exponential fit (R² = 0.997) describes the relative decay of an absolutely negligible response; see Section 5.3.2. The pre-registered TIH = λ of the D(τ) decay is not identified for trained models: their clamped D(τ) never decays at all (Section 5.3.5).*
+
+#### 5.3.1 P6 partially supported: an internal horizon of ~4–7 tokens that grows, then saturates
+
+Isolated from the visible context by teacher-forced clamping, a k = 1.0 pulse's influence on next-token behavior halves within a handful of tokens: clamped TIH₅₀ is 3.8 [2.5, 5.9] at 70M, rises to 7.4 [4.7, 10.7] at 410M, then **saturates** at 5.8 tokens for both 1.4B and 2.8B. P6's growth clause holds only at the bottom of the ladder; above 410M the genuinely internal horizon is flat at ≈ 6 tokens — every trained model integrates a covert internal perturbation over roughly the same short window, regardless of scale. The internal temporal-binding axis, unlike structured propagation (Section 5.1) and ignition amplitude (Section 5.2), does not deepen with parameter count in this family.
+
+#### 5.3.2 Random-init: floored under the absolute reading, slow under the relative one
+
+P6's random-init clause resolves into two honest readings. Under an **absolute-influence** reading, random-init floors completely: not one of its 400 clamped trials clears a 0.01-nat response gate (mean KL₁ ≈ 7 × 10⁻⁵ — three orders of magnitude below the trained models' 0.06–0.10), so it has no behaviorally meaningful internal memory to measure and the prediction holds. Under a **relative-decay** reading, the opposite: its vanishing response decays *slowly and cleanly* (λ_KL = 18.9 [17.4, 21.1], R² = 0.997) — an untrained network does not actively wash information out; it simply never amplifies it to behavioral relevance. Trained dynamics do both more: couple the internal trace into behavior strongly, then actively dissipate it. We report both readings; the gate-based one is the index.
+
+#### 5.3.3 The clamped–unclamped gap: long-range "memory" is laundered through emitted tokens
+
+The headline is the gap between the two protocols (Figure 3, orange vs. blue). Free-running (unclamped), the perturbation's apparent memory never decays — it **compounds**: divergent continuations feed back through the context, KL climbs monotonically to ≈ 10–12 nats by τ = 63 in the trained ≥ 410M models, D(τ) saturates at the baseline norm (full displacement), and TIH₅₀ is censored at the window edge for every model. Clamped, with the visible context forced identical to clean, the same pulse's KL sits **two-plus orders of magnitude lower** (a few × 10⁻² nats at window end) and halves within ~4–7 tokens. Nearly all long-range perturbation memory in a free-running transformer is therefore **laundered through the model's own emitted tokens** — memory via the page, not the mind. (This also reconciles the ISI latency result: the sub-threshold late distal arrivals at τ ≈ 18–26 in Section 5.2.3 occurred under free-running decoding, where the laundered route dominates long-range influence.) The implications for what entity is being measured are taken up in Sections 6.3 and 7.
+
+#### 5.3.4 P7 supported exactly: the masked KV entries are provably the sole carrier
+
+The KV-lobotomy (pythia-410m: generation-step attention masked off all positions ≤ the pulse position, clean tokens teacher-forced) does not merely shrink the effect — it zeroes it **identically**: D(τ) and KL(τ) are 0.0 at machine precision for every τ ≥ 1 on all 400 trials. Combined with the bitwise zero-pulse gate, this is an exact mechanistic sanity check: the pulsed KV entries are the sole carrier of the clamped effect, and the measure collapses precisely when its purported mechanism is severed.
+
+#### 5.3.5 Bonus finding: a permanent internal imprint that behavior forgets
+
+The pre-registered decay target failed in an unexpected direction: in the trained ≥ 410M models, clamped **D(τ) never decays**. The final-layer distance drops from the pulse-token value to a floor of ≈ 0.23–0.32 × baseline norm by τ = 1 and stays there through τ = 63 (AIC prefers a constant over an exponential in every case), even as the KL influence on next-token behavior decays to a few hundredths of a nat. The KV cache thus holds a **permanent final-layer imprint** of a one-token perturbation — an internal state trace that persists indefinitely while ceasing to matter behaviorally. (70M, by contrast, decays its imprint to ≈ 0.011 × baseline — near the clean-trace noise floor.) This internal-trace-vs-behavioral-recovery dissociation is invisible to any behavioral probe and is discussed in Section 6.3.
 
 ### 5.4 Anesthesia dose-response
 
@@ -233,6 +253,7 @@ Under the framing assumption (Section 1.1), the measurements so far support a sp
 
 - **Structured causal propagation deepens monotonically with scale.** Distance-from-noise of the evoked response rises 0.21 → 0.57 from 70M to 2.8B; the response becomes more selective (layer-specific sustained bands), more persistent, and more differentiated across depths than either the tiny model or the untrained control.
 - **Global broadcast becomes gated and committal with scale.** Ignition amplitude grows 27-fold from 410M to 2.8B and the sigmoid sharpens, while the threshold stays fixed in residual-norm units — scale recruits *more* workspace behind the same gate, rather than moving the gate.
+- **The internal temporal horizon does not scale.** Isolated from the visible context, a perturbation's behavioral influence halves within ≈ 4–7 tokens in every trained model, saturating from 410M up — while the free-running loop's memory of the same event is effectively unbounded. Whatever "extended present" this family has beyond half a dozen tokens is carried by the page, not the internal state (Section 6.3).
 - **Training, not architecture, installs the gate.** Random-init propagates (structured, broadly, persistently) but does not gate: no threshold to speak of, shallow curve, immediate saturation, indiscriminate spread. If one wanted a single sentence for what these measurements say training adds, it is: *selectivity — the difference between a medium that transmits perturbations and a system that decides whether to broadcast them.*
 
 Read as degree, the ladder is monotone on every consciousness-relevant axis we have adjudicated so far *except* raw LZ complexity — and the raw-complexity inversion is itself informative about what kind of dynamical regime a trained transformer occupies (integration-heavy, differentiation-light, relative to the TMS-EEG analogy). We emphasize once more that the degree reading is the premise's contribution, not the data's: the data establish the structure; the premise assigns it valence.
@@ -246,9 +267,15 @@ The ISI result splits the GNW ignition signature into two components and shows a
 
 This is a concrete, novel dissociation with a clean architectural explanation: in cortex, "distal" is reachable only through recurrence; in a transformer, depth is traversed in one pass, and recurrence (the autoregressive loop) is a separate, slower channel. Consequently, checklist items like "global broadcast / ignition" (Butlin et al.'s GWT indicators) are **satisfiable in extent while unsatisfied in mechanism-relevant dynamics**. Any future claim that an LLM "implements GNW ignition" should be required to say *which half* — and we would argue the late wave is not an incidental implementation detail: in GNW theory the delay is the signature of the recurrent amplification that makes broadcast selective and capacity-limited. The transformer achieves selectivity by other means (the trained gate at k_mid), which is either an alternative implementation of the same functional role or a demonstration that the checklist item under-specifies the theory. Either way, dose-response measurement — not existence probing — is what exposed the difference.
 
-### 6.3 Negative and inverted results are the point
+### 6.3 Memory on the page vs. memory in the mind
 
-Two of three adjudicated pre-registered predictions failed. The P1 inversion converts "PCI in LLMs" from the port of a number into a discovery about which axis the recipe actually measures in this substrate. The P2 failure retires the untrained-model-as-brain-dead-control convention (the architecture alone produces structured propagation — shuffled surrogates, not random weights, are the complexity floor) and replaces it with a sharper role: random-init as the *structure-without-function* control, separated on the tuple's pattern rather than on any scalar. A harness that only confirmed its predictions would be more suspect, not less.
+Two TIH findings sharpen what entity these measurements attach to. First, the clamped–unclamped gap (Section 5.3.3) puts a number on the sprint's unit-of-concern question: the system with long temporal reach is the model *plus its decoding loop* — sever the loop's external channel and the internal carrier fades within ~4–7 tokens. A transformer's "extended present," insofar as it has one, is overwhelmingly an extended *page*: state reconstructed each step from self-produced text, not state carried forward internally. Theories that treat temporal binding as consciousness-relevant must then decide whether externally looped state counts — the question extended-mind arguments raise for humans with notebooks — and CANDLE now assigns the two candidate answers different numerical values (unclamped horizon censored beyond the 64-token window vs. internal TIH₅₀ ≈ 4–7 tokens).
+
+Second, the persistent imprint (Section 5.3.5) is a clean dissociation between internal state and behavior: the KV cache carries a permanent trace of a past perturbation that the model's outputs have entirely recovered from. Behaviorally the event is forgotten; internally it is written into every subsequent forward pass. No behavioral or self-report probe could detect this — only causal internal measurement can — which is the sprint's Track-3 point in miniature: internal state and behavior genuinely come apart in these systems. Here it is state without behavior; the converse, behavior without matching internal state, is exactly the persona confound this harness was designed to route around.
+
+### 6.4 Negative and inverted results are the point
+
+Two of the five adjudicated pre-registered predictions failed outright, and a third (P6) held only in part. The P1 inversion converts "PCI in LLMs" from the port of a number into a discovery about which axis the recipe actually measures in this substrate. The P2 failure retires the untrained-model-as-brain-dead-control convention (the architecture alone produces structured propagation — shuffled surrogates, not random weights, are the complexity floor) and replaces it with a sharper role: random-init as the *structure-without-function* control, separated on the tuple's pattern rather than on any scalar. The P6 saturation is a third informative deviation: the pre-registered expectation was that temporal integration deepens with scale; instead the internal horizon is a scale-invariant constant of the family, and the scaling all happens in the external loop. A harness that only confirmed its predictions would be more suspect, not less.
 
 ---
 
@@ -262,7 +289,7 @@ Two of three adjudicated pre-registered predictions failed. The P1 inversion con
 
 **Validation is incomplete until the ladder lands.** Scale monotonicity and control dissociations are in hand; the anesthesia dose-response (P3) and TIH (P6-P7) are pending, and the strength of any degree-claim is capped accordingly (Section 5.4).
 
-**Unit of measurement.** The measured entity is the *model-plus-decoding-loop* under a fixed prompt battery — not "the persona," not the training process, and not any particular deployment. This matters for the sprint's unit-of-concern question: CANDLE's indices attach to the computational substrate; nothing here individuates *which* (or how many) subjects of experience the substrate might support.
+**Unit of measurement.** The measured entity is the *model-plus-decoding-loop* under a fixed prompt battery — not "the persona," not the training process, and not any particular deployment. This matters for the sprint's unit-of-concern question: CANDLE's indices attach to the computational substrate; nothing here individuates *which* (or how many) subjects of experience the substrate might support. Section 5.3.3 now makes the entity-dependence quantitative: the same perturbation's memory measured on the bare model (clamped) and on the model-plus-loop (unclamped) differs by two-plus orders of magnitude at the window edge, so any index of temporal structure must declare which entity it is scoring.
 
 ## 8. Ethics note
 
@@ -271,8 +298,8 @@ A quantitative harness invites misuse as a **consciousness certificate**, in bot
 ## 9. Reproducibility
 
 - **Code:** `candle/` (engine + index heads; the analysis heads are numpy/scipy-only and testable without torch), `jobs/` (single-file UV scripts for HF Jobs), `tests/` (LZ76 known values; bitwise determinism gate; clamp-equals-clean gate).
-- **Data:** `results/phase1-full-3/` (per-trial Δ matrices + thresholds), `results/isi-full-1/isi.parquet` (32,000 dose-response rows), summaries in `results/phase1_robust_summary.json` and `results/isi-full-1/summary.json`.
-- **Figures:** `report/figures/` (committed copies; generated under `results/figures/`): `pci_scale_curve.png` (Figure 1, via `scripts/analyze_phase1.py`), `isi_dose_response.png` (Figure 2, via `report/plot_isi.py` from `results/isi-full-1/isi.parquet`); **[PENDING: `tih_decay.png`, `anesthesia_dose_response.png`]**.
+- **Data:** `results/phase1-full-3/` (per-trial Δ matrices + thresholds), `results/isi-full-1/isi.parquet` (32,000 dose-response rows), `results/tih-full-1/` (per-trial fit rows + per-trial D/KL curve npz), summaries in `results/phase1_robust_summary.json`, `results/isi-full-1/summary.json`, and `results/tih_analysis_summary.json`.
+- **Figures:** `report/figures/` (committed copies; generated under `results/figures/`): `pci_scale_curve.png` (Figure 1, via `scripts/analyze_phase1.py`), `isi_dose_response.png` (Figure 2, via `report/plot_isi.py` from `results/isi-full-1/isi.parquet`), `tih_decay.png` (Figure 3, from `results/tih-full-1/`); **[PENDING: `anesthesia_dose_response.png`]**.
 - **One-command re-analysis:** `python3 scripts/analyze_phase1.py --run results/phase1-full-3` (no GPU). Full run commands: `README.md`. Total compute cost of every number in this report: ≈ $0.65.
 
 ## References
