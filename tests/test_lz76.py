@@ -62,3 +62,22 @@ def test_str_and_array_agree():
     rng = np.random.default_rng(3)
     bits = rng.integers(0, 2, size=257)
     assert lz76_complexity(bits) == lz76_complexity("".join(map(str, bits)))
+
+
+def test_fast_path_matches_reference():
+    # the bytes.find fast path must reproduce the Kaspar-Schuster reference
+    # exactly, across lengths, densities, and symbol types
+    from candle.lz76 import _lz76_reference
+
+    rng = np.random.default_rng(123)
+    for _ in range(100):
+        n = int(rng.integers(1, 300))
+        p = float(rng.random())
+        s = (rng.random(n) < p).astype(np.uint8)
+        assert lz76_complexity(s) == _lz76_reference(s)
+    # non-integer symbols route through the code-mapping path
+    seq = [3.5, 3.5, 7.7, 3.5, "x", "x", 7.7]
+    assert lz76_complexity(seq) == _lz76_reference(seq)
+    # large-alphabet integer arrays
+    big = rng.integers(0, 1000, 200)
+    assert lz76_complexity(big) == _lz76_reference(big)
