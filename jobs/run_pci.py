@@ -2,7 +2,7 @@
 # requires-python = ">=3.10,<3.13"
 # dependencies = [
 #   "torch",
-#   "transformers>=4.44",
+#   "transformers>=4.44,<5",
 #   "accelerate",
 #   "numpy",
 #   "scipy",
