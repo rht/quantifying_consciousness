@@ -6,10 +6,19 @@ Consciousness-*relevant* structural indices for open-weight LMs, computed by
 causal perturbation of internal activations (never "consciousness detected").
 See `PLAN.md` for the full spec.
 
-Phase 1 (this code): shared perturbation engine + **LLM-PCI** (a faithful port
-of Casali et al. 2013's Perturbational Complexity Index to transformer
-residual streams). ISI / TIH / anesthesia are later analysis heads on the same
-engine.
+One shared perturbation engine (transient residual-stream pulses, sham-pulse
+nulls, bitwise-determinism gates) feeds three theory-grounded analysis heads:
+**LLM-PCI** (faithful port of Casali et al. 2013's Perturbational Complexity
+Index), **ISI** (Ignition Sharpness Index — GNW ignition dose-response, the
+novel index), and **TIH** (Temporal Integration Horizon — KV-clamp causal
+persistence), measured across the Pythia scale ladder + a random-init control.
+
+**Research report (with results so far): [`report/report.md`](report/report.md).**
+Headlines: size-robust PCI *falls* with scale (structure, not raw complexity,
+grows); trained ≥1.4b models show sharp sigmoidal ignition (ISI ≈ 3.3–3.6,
+shared threshold k ≈ 2× residual norm) with an *inverted* GNW latency signature
+(supra-threshold broadcast at latency 0, no late wave). Figures in
+`results/figures/`; TIH + anesthesia runs pending.
 
 ## Layout
 
