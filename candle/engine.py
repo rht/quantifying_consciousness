@@ -75,6 +75,27 @@ class BatchTrace:
         return int(diff[0]) if diff.size else None
 
 
+@dataclass
+class ExtTrace:
+    """Result of one extended batched capture (TIH protocols, PLAN sec 6).
+
+    Element 0 is always the zero-pulse reference run under the SAME
+    condition as the other rows (same teacher forcing, same attention
+    lesion), so row-vs-row-0 comparisons isolate the pulse effect.
+    """
+
+    resid: np.ndarray  # [batch, n_layers, T, d_model] float16
+    tokens: np.ndarray  # [batch, T] int64 token ids (tau=0 = pulse token)
+    kl_to_ref: np.ndarray  # [batch, T] float32: KL(row_b || row_0) of the
+    #                        next-token distribution at each offset tau
+    prompt_len: int
+
+    def diverged_at(self, b: int) -> int | None:
+        """First offset where run b's token differs from row 0, else None."""
+        diff = np.nonzero(self.tokens[b] != self.tokens[0])[0]
+        return int(diff[0]) if diff.size else None
+
+
 class PerturbationEngine:
     def __init__(
         self,
@@ -255,6 +276,173 @@ class PerturbationEngine:
         self, prompt: str, pulse: Pulse, gen_tokens: int = 64, seed: int = 0
     ):
         return self.capture_batch(prompt, pulse, gen_tokens=gen_tokens, seed=seed)
+
+    # ------------------------------------------------------------------ #
+    # Extended capture: KV-clamp / lobotomy protocols (TIH, PLAN sec 6)
+    # ------------------------------------------------------------------ #
+
+    @torch.no_grad()
+    def capture_ext(
+        self,
+        prompt: str,
+        pulse: Pulse | None,
+        gen_tokens: int = 64,
+        seed: int = 0,
+        mode: str = "free",
+        forced_tokens: np.ndarray | None = None,
+        lobotomize: bool = False,
+    ) -> ExtTrace:
+        """Batched capture with per-step next-token KL and optional KV-clamp.
+
+        mode="free": decoding identical to capture_batch (each row greedy on
+          its own logits), plus KL(row || row 0) recorded per step. Row 0
+          (zero pulse) is the clean run; rows 1..n free-run perturbed
+          (the UNCLAMPED condition).
+        mode="clamp": KV-clamp protocol. The pulse enters the KV cache at
+          the pulse position via the prompt forward, but every generation
+          step teacher-forces the same token stream into ALL rows:
+          forced_tokens if given, else row 0's greedy argmax (row 0 is
+          clean, so its greedy stream IS y_clean). The visible context is
+          thus identical to clean for every row; the only carrier of the
+          perturbation is the internal KV state.
+        lobotomize=True (clamp only, P7 sanity check): during generation
+          steps, attention to positions <= pulse position is masked out,
+          severing the only route by which the pulsed KV entries can reach
+          future computation. Row 0 receives the same lesion, so row-vs-row0
+          comparisons isolate the pulse effect *under* the lesion (TIH must
+          collapse to ~0). Requires forced_tokens = y_clean, because the
+          lesioned row 0's own greedy stream is not y_clean.
+
+        Implementation note: teacher-forced clamping is done step-by-step
+        through the KV cache (NOT as one big forward over prompt+y_clean),
+        so every kernel launch has exactly the same shapes as the free-mode
+        run -- which is what makes the critical correctness gate meaningful
+        and achievable at the bitwise level: a zero-pulse clamped row must
+        reproduce the free-run clean trace bit-for-bit.
+        """
+        if mode not in ("free", "clamp"):
+            raise ValueError(f"unknown mode {mode!r}")
+        if lobotomize and mode != "clamp":
+            raise ValueError("lobotomize requires mode='clamp'")
+        if lobotomize and forced_tokens is None:
+            raise ValueError("lobotomize requires forced_tokens (y_clean)")
+        torch.manual_seed(seed)
+        ids = self._encode(prompt)  # [1, seq]
+        n_pert = 0 if pulse is None else len(pulse.directions)
+        batch = 1 + n_pert
+        ids = ids.expand(batch, -1).contiguous()
+        prompt_len = ids.shape[1]
+        T = gen_tokens
+        forced = None
+        if forced_tokens is not None:
+            forced = np.asarray(forced_tokens).ravel()
+            if forced.size < T:
+                raise ValueError("forced_tokens shorter than gen_tokens")
+
+        vec = torch.zeros(batch, self.d_model, device=self.device, dtype=self.dtype)
+        if pulse is not None:
+            d = torch.from_numpy(pulse.directions).to(self.device, self.dtype)
+            vec[1:] = pulse.magnitude * d
+        pulse_pos = prompt_len - 1  # last prompt token
+
+        hook_state = {"active": True}
+
+        def hook(_module, _inp, output):
+            if not hook_state["active"]:
+                return output
+            hidden = output[0] if isinstance(output, tuple) else output
+            if hidden.shape[1] <= pulse_pos:
+                return output
+            hidden = hidden.clone()
+            hidden[:, pulse_pos, :] += vec
+            if isinstance(output, tuple):
+                return (hidden,) + tuple(output[1:])
+            return hidden
+
+        layer_module = None if pulse is None else self.layers[pulse.layer]
+        handle = layer_module.register_forward_hook(hook) if layer_module else None
+
+        try:
+            resid = torch.empty(
+                batch, self.n_layers, T, self.d_model, dtype=torch.float16
+            )
+            tokens = torch.empty(batch, T, dtype=torch.long)
+            kl = torch.empty(batch, T, dtype=torch.float32)
+
+            def store(dst, hs):
+                for l in range(self.n_layers):
+                    dst[:, l, :] = (
+                        hs[l + 1][:, -1, :].float().clamp(-65504.0, 65504.0)
+                    ).to(torch.float16).cpu()
+
+            def record_kl(t, logits):
+                # KL(row_b || row_0) of next-token distributions, float32.
+                logp = torch.log_softmax(logits.float(), dim=-1)
+                kl[:, t] = (logp.exp() * (logp - logp[0:1])).sum(dim=-1).cpu()
+
+            def next_input(logits, t_next):
+                if mode == "free":
+                    return logits.argmax(dim=-1, keepdim=True)
+                if forced is not None:
+                    return torch.full(
+                        (batch, 1), int(forced[t_next]),
+                        dtype=torch.long, device=self.device,
+                    )
+                # teacher-force row 0's greedy token into all rows
+                return (
+                    logits[0:1].argmax(dim=-1, keepdim=True)
+                    .expand(batch, 1).contiguous()
+                )
+
+            lob_mask = None
+            if lobotomize:
+                # 1 = attend, 0 = masked. Positions <= pulse_pos blocked for
+                # all generation-step queries; the prompt forward itself
+                # (queries <= pulse_pos) runs unlesioned.
+                lob_mask = torch.ones(
+                    batch, prompt_len + T, dtype=torch.long, device=self.device
+                )
+                lob_mask[:, : pulse_pos + 1] = 0
+
+            # --- prompt forward (pulse applied here; never lesioned) ---
+            out = self.model(ids, output_hidden_states=True, use_cache=True)
+            hook_state["active"] = False  # transient: never re-applied
+            past = out.past_key_values
+            store(resid[:, :, 0, :], out.hidden_states)
+            tokens[:, 0] = ids[:, -1].cpu()
+            record_kl(0, out.logits[:, -1, :])
+            next_ids = next_input(out.logits[:, -1, :], 1)
+
+            # --- generation steps ---
+            for t in range(1, T):
+                kwargs = {}
+                if lobotomize:
+                    kwargs["attention_mask"] = lob_mask[:, : prompt_len + t]
+                    kwargs["position_ids"] = torch.full(
+                        (batch, 1), prompt_len + t - 1,
+                        dtype=torch.long, device=self.device,
+                    )
+                out = self.model(
+                    next_ids,
+                    past_key_values=past,
+                    output_hidden_states=True,
+                    use_cache=True,
+                    **kwargs,
+                )
+                past = out.past_key_values
+                store(resid[:, :, t, :], out.hidden_states)
+                tokens[:, t] = next_ids[:, 0].cpu()
+                record_kl(t, out.logits[:, -1, :])
+                if t + 1 < T:
+                    next_ids = next_input(out.logits[:, -1, :], t + 1)
+        finally:
+            if handle is not None:
+                handle.remove()
+
+        return ExtTrace(
+            resid=resid.numpy(), tokens=tokens.numpy(),
+            kl_to_ref=kl.numpy(), prompt_len=prompt_len,
+        )
 
     # ------------------------------------------------------------------ #
 
