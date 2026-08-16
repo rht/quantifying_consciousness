@@ -210,7 +210,7 @@ writes `results/figures/anesthesia_dose_response.png`; findings in
 
 Same ISI machinery, run on base/instruct pairs with `chat:` model specs
 (instruct prompts wrapped via `tokenizer.apply_chat_template`, pulse at
-the last templated prompt token). Two pairs so far:
+the last templated prompt token). Three pairs so far:
 
 - `isi-qwen-1` — Qwen2.5-7B vs chat:Qwen2.5-7B-Instruct, k in [0.01, 8]
   (base fit right-censored; see `results/isi_qwen_analysis.md`).
@@ -219,6 +219,12 @@ the last templated prompt token). Two pairs so far:
   (dense 40-layer GraniteForCausalLM; residual/embedding multipliers are
   absorbed by the median-residual-norm pulse calibration). Grid extended
   to k in [0.01, 32] to bracket both sigmoids — no censoring.
+- `isi-qwen35-1` — Qwen/Qwen3.5-9B-Base vs chat:Qwen/Qwen3.5-9B via
+  `jobs/run_isi_qwen35.py` (transformers v5, own code repo, `--flavor
+  l40sx1`; hybrid DeltaNet/attention stack, text decoder at
+  `model.model.language_model.layers`). Grid shifted down to k in
+  [0.003, 2] after the smoke showed early saturation; see
+  `results/isi_qwen35_analysis.md`.
 
 ```
 hf jobs uv run --flavor l4x1 --secrets HF_TOKEN --timeout 4h -d \
@@ -229,6 +235,7 @@ hf jobs uv run --flavor l4x1 --secrets HF_TOKEN --timeout 4h -d \
 ```
 
 Local analysis (no GPU): `scripts/analyze_isi_qwen.py` /
-`scripts/analyze_isi_granite.py` → paired prompt-bootstrap CIs for the
+`scripts/analyze_isi_granite.py` / `scripts/analyze_isi_qwen35.py` →
+paired prompt-bootstrap CIs for the
 instruct-minus-base differences, `results/isi_*_analysis.md`, and
 `results/figures/isi_*_dose_response.png`.
