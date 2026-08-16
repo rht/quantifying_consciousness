@@ -89,19 +89,9 @@ Predictions P1–P7 were written into `PLAN.md` before any data were collected; 
 
 **Figure 1:** PCI_ss and PCI_cg scale curves with the random-init control band, over per-model evoked-response significance maps.
 
-| model | layers | raw PCI | **PCI_ss** | iid noise floor | extent mean(B) |
-|---|---|---|---|---|---|
-| pythia-70m | 6 | 1.087 [1.043, 1.129] | 0.791 [0.766, 0.816] | 1.379 | 0.026 |
-| pythia-410m | 24 | 0.554 [0.519, 0.588] | 0.536 [0.499, 0.571] | 1.038 | 0.026 |
-| pythia-1.4b | 24 | 0.509 [0.485, 0.535] | 0.494 [0.467, 0.520] | 1.035 | 0.035 |
-| pythia-2.8b | 32 | 0.430 [0.412, 0.448] | 0.426 [0.408, 0.445] | 1.011 | 0.048 |
-| random-init-410m | 24 | 0.517 [0.496, 0.536] | 0.507 [0.485, 0.527] | 1.022 | 0.062 |
-
-*Mean [95% bootstrap CI over prompts], 20 prompts × 20 trials, k = 1.0, native layer count. PCI = PCI_ss × iid floor exactly.*
-
 Our first pass read the falling PCI_ss ladder (0.536 → 0.426, rho = −1.00) as an informative failure of P1. **A fixed-matrix-size control retracts that claim** (`results/pci_subsampled.md`): an iid noise matrix scores 1.36 at L = 3 versus 1.00 at L = 32 with identical statistical content, so most of the native-L slope is estimator bias — and scored on a common 6-layer grid at matched relative depths the ordering *flips sign* (PCI_ss 0.791 → 0.917 → 0.932 → 0.937), with the three trained models above 70M flat within CI: the only reliable step at matched matrix size is **70M vs. everything else**. Nor can the control fully fix the comparison — deeper models have more adjacent layers over which to be redundant, a size effect on the *content* as well as the estimator — so **we make no directional cross-scale claim in either direction.**
 
-What survives is within-architecture. Random-init-410m scores PCI_ss 0.507 vs. trained-410m's 0.536 — indistinguishable, and far from the noise value 1.0: **an untrained transformer's evoked response is genuinely structured**, because residual streams and attention propagate a pulse coherently regardless of training; shuffled surrogates, not random weights, are the true complexity floor. Training dissociates elsewhere: on **extent** (0.062 vs. 0.026 — the untrained net spreads the pulse 2.4× more broadly, which also satisfies the sanity trap that PCI not track magnitude); on **response character** (a dense global transient vs. selective, layer-specific sustained structure); and on the **common-grid contrast** — same architecture, depth, and matrix shape, so no size confound in either direction — where trained exceeds random-init by **+0.174 [0.096, 0.263]**, versus a near-null +0.037 at native L. **Training adds between-depth differentiation that random propagation lacks.**
+What survives is within-architecture. Random-init-410m scores PCI_ss 0.507 [0.485, 0.527] vs. trained-410m's 0.536 [0.499, 0.571] — indistinguishable, and far from the noise value 1.0: **an untrained transformer's evoked response is genuinely structured**, because residual streams and attention propagate a pulse coherently regardless of training; shuffled surrogates, not random weights, are the true complexity floor. Training dissociates elsewhere: on **extent** (0.062 vs. 0.026 — the untrained net spreads the pulse 2.4× more broadly, which also satisfies the sanity trap that PCI not track magnitude); on **response character** (a dense global transient vs. selective, layer-specific sustained structure); and on the **common-grid contrast** — same architecture, depth, and matrix shape, so no size confound in either direction — where trained exceeds random-init by **+0.174 [0.096, 0.263]**, versus a near-null +0.037 at native L. **Training adds between-depth differentiation that random propagation lacks.**
 
 One added guard: Casali's H(p) normalization blows up as extent → 0, so we ported his significant-response precondition and re-scored every run (`results/pci_floor_guard.md`). The blow-up is real but confined to pythia-70m (71% of its trials fail the gate; excluding them gives 0.911 in place of 1.087 — the 70M point is mostly floor, not signal); every other verdict stands, though the gate is itself anticonservative (sham counts are over-dispersed 4–7× vs. binomial — an open soundness question flagged in Section 7).
 
@@ -135,17 +125,7 @@ Random-init was supposed to be the second negative control, and on sharpness it 
 
 **Figure 3:** Per-model mean KL(τ) and D(τ), log scale: unclamped vs. clamped vs. the KV-lobotomy; the zero-pulse-equals-clean gate passed bitwise on all 100 (model, prompt) pairs.
 
-| model | TIH₅₀ clamped (tokens) | responsive trials | TIH₅₀ unclamped |
-|---|---|---|---|
-| pythia-70m | 3.8 [2.5, 5.9] | 99% | > 63 (censored) |
-| pythia-410m | **7.4 [4.7, 10.7]** | 81% | > 63 (censored) |
-| pythia-1.4b | 5.8 [3.6, 8.7] | 85% | > 63 (censored) |
-| pythia-2.8b | 5.8 [4.1, 7.7] | 84% | > 63 (censored) |
-| random-init-410m | n/a | **0%** (KL₁ ≈ 7 × 10⁻⁵) | > 63 (censored) |
-
-*TIH₅₀ = median per-trial τ at which clamped next-token KL halves [95% bootstrap CI over prompts]; responsive = KL₁ ≥ 0.01 nat.*
-
-Isolated from the visible context, a k = 1.0 pulse's behavioral influence halves within a handful of tokens: clamped TIH₅₀ grows 3.8 → 7.4 from 70M to 410M, then **saturates** at 5.8 for both larger models — the internal temporal-binding axis does not deepen with parameter count. Random-init floors on absolute influence: none of its 400 clamped trials clears the 0.01-nat gate.
+Isolated from the visible context, a k = 1.0 pulse's behavioral influence halves within a handful of tokens: clamped TIH₅₀ grows 3.8 → 7.4 [4.7, 10.7] from 70M to 410M, then **saturates** at 5.8 for both larger models — the internal temporal-binding axis does not deepen with parameter count. Random-init floors on absolute influence: none of its 400 clamped trials clears the 0.01-nat gate (KL₁ ≈ 7 × 10⁻⁵).
 
 The headline is the clamped–unclamped gap. Free-running, the perturbation's apparent memory never decays — it **compounds**, KL climbing to ≈ 10–12 nats by τ = 63, TIH₅₀ censored for every model. Clamped, the same pulse sits two-plus orders of magnitude lower and halves within ~4–7 tokens. **Nearly all long-range perturbation memory in a free-running transformer is laundered through the model's own emitted tokens — memory via the page, not the mind** (which also explains Section 5.2's sub-threshold late arrivals, measured free-running). The P7 lobotomy zeroes D and KL identically on all trials — but after clamping the masked KV entries are the *only* causal route, so this certifies the pipeline has no leak rather than saying anything about the model.
 
@@ -157,19 +137,9 @@ One unexpected dissociation: in trained ≥ 410M models, clamped **D(τ) never d
 
 **Figure 4:** PCI_ss, extent, ISI, and clamped TIH₅₀ per dose for both arms on pythia-410m: attention-head dropout p ∈ {0.1, 0.3, 0.5, 0.7} and sliding-window context amnesia w ∈ {32, 8, 2}; all wrapper-correctness and determinism gates passed bitwise.
 
-| condition | PCI_ss | extent mean(B) | TIH₅₀ clamped |
-|---|---|---|---|
-| baseline | 0.538 [0.505, 0.569] | 0.025 | 15.9 [9.9, 54.0] |
-| dropout p=0.3 | 0.430 [0.384, 0.475] | 0.027 | 55.8 [15.6, 63] |
-| dropout p=0.7 | **0.389 [0.359, 0.421]** | 0.028 | 32.9 [3.8, 63] |
-| amnesia w=8 | 0.462 [0.423, 0.504] | 0.048 | **7.9 [4.7, 9.6]** |
-| amnesia w=2 | **0.374 [0.351, 0.396]** | 0.033 | **1.7 [1.6, 2.1]** |
+Both arms produce a dose-dependent **decline** in PCI_ss with max-dose CIs disjoint from baseline — dropout 0.538 → 0.389 [0.359, 0.421] at p = 0.7 (−28%), amnesia → 0.374 [0.351, 0.396] at w = 2 (−30%; full dose grid in `results/anesthesia_analysis.md`) — with extent flat or non-monotone, so the decline is not a magnitude artifact. The direction is the clinical one: damaged models produce *more* stereotyped, compressible evoked responses, moving away from the noise value 1.0 — mirroring anesthesia's low-complexity stereotyped wave in TMS-EEG, not naive randomization. This ladder is also the one comparison shaped exactly like the clinical recipe — one model, one layer count, graded intervention — and is therefore immune to the finite-size confound that retracted the scaling claim.
 
-*Selected doses; full table in `results/anesthesia_analysis.md`. Unclamped TIH₅₀ stays censored (> 63) at every condition except amnesia w = 2 (7.2).*
-
-Both arms produce a dose-dependent **decline** in PCI_ss with max-dose CIs disjoint from baseline — dropout −28%, amnesia −30% — with extent flat or non-monotone, so the decline is not a magnitude artifact. The direction is the clinical one: damaged models produce *more* stereotyped, compressible evoked responses, moving away from the noise value 1.0 — mirroring anesthesia's low-complexity stereotyped wave in TMS-EEG, not naive randomization. This ladder is also the one comparison shaped exactly like the clinical recipe — one model, one layer count, graded intervention — and is therefore immune to the finite-size confound that retracted the scaling claim.
-
-TIH delivers the strongest validation result. Under context amnesia, clamped TIH₅₀ collapses **onto the lesion parameter itself**: baseline 15.9 → w = 8: 7.9 → w = 2: 1.7 — the measured horizon equals the range the attention mask permits, so the relay route through intermediate tokens carries almost nothing. Under head dropout, TIH shows **no systematic change at any dose**: killing up to 70% of heads degrades the complexity of the evoked response while leaving the persistence of internal state intact. And unclamped TIH₅₀ stays censored under every condition except w = 2: output-laundered memory survives all damage short of the model losing sight of its own recent outputs. Dropout moves PCI but not TIH; amnesia moves TIH in a lesion-calibrated way (with a moderate secondary PCI effect that keeps this short of a textbook double dissociation): **the tuple's response pattern identifies the lesion type**, which is what a multidimensional dashboard is for. ISI could not be adjudicated in this run — the budget-reduced 8-point dose grid cannot resolve ignition even at baseline (an honest negative).
+TIH delivers the strongest validation result. Under context amnesia, clamped TIH₅₀ collapses **onto the lesion parameter itself**: baseline 15.9 → w = 8: 7.9 [4.7, 9.6] → w = 2: 1.7 [1.6, 2.1] — the measured horizon equals the range the attention mask permits, so the relay route through intermediate tokens carries almost nothing. Under head dropout, TIH shows **no systematic change at any dose**: killing up to 70% of heads degrades the complexity of the evoked response while leaving the persistence of internal state intact. And unclamped TIH₅₀ stays censored under every condition except w = 2: output-laundered memory survives all damage short of the model losing sight of its own recent outputs. Dropout moves PCI but not TIH; amnesia moves TIH in a lesion-calibrated way (with a moderate secondary PCI effect that keeps this short of a textbook double dissociation): **the tuple's response pattern identifies the lesion type**, which is what a multidimensional dashboard is for. ISI could not be adjudicated in this run — the budget-reduced 8-point dose grid cannot resolve ignition even at baseline (an honest negative).
 
 ### 5.5 P5: instruct tuning lowers the internal ignition threshold ~3× — not the order of magnitude the free-running protocol showed
 
