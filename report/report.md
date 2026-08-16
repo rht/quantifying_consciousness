@@ -1,16 +1,15 @@
-# CANDLE: Quantifying Degrees of Consciousness-Relevant Structure in Open-Weight Language Models
+# CANDLE: Quantifying Degrees of Consciousness-Relevant Structure in Language Models
 
 **Consciousness-Adjacent Numerical Diagnostics for Language-model Evaluation**
 
 *Apart Research Digital Minds Sprint, August 14-16, 2026. Tracks 3 (Introspection & internal states, via mechanistic ground truth) and 6 (Open/Novel).*
 
-Code: `candle/` in this repository. Every number reproduces from ≈ $15.30 of total GPU time (Section 3.5).
-
 ---
 
 ## Abstract
 
-Interpretability work has shown that consciousness-relevant structures *exist* inside large language models (e.g. Anthropic's 2026 J-space) but not how they scale. It turns out they largely don't — what moves is post-training. Clinicians solve the same problem in unresponsive patients by perturbation: pulse the brain, record the echo, score it. CANDLE does that to transformers: we pulse the residual stream with a single shared engine and trace the echo against sham pulses, and three indices read those traces — **LLM-PCI** (response complexity, ported from Casali et al.), **ISI** (how abruptly broadcast switches on — the global-workspace signature), and **TIH** (how long the pulse keeps mattering). We run it on the Pythia ladder (70M–2.8B), an untrained control, and three base/instruct pairs, against seven pre-registered predictions.
+Interpretability work has shown that consciousness-relevant structures *exist* inside large language models (e.g. Anthropic's 2026 J-space) but not how they scale. It turns out they largely don't change as models get bigger — post-training is what changes them. Clinicians solve the same problem in unresponsive patients by perturbation: pulse the brain, record the echo, score it. CANDLE does that to transformers: we pulse the residual stream with a single shared engine and trace the echo against sham pulses, and three indices read those traces — **LLM-PCI** (response complexity, ported from Casali et al.), **ISI** (how abruptly broadcast switches on — the global-workspace signature), and **TIH** (how long the pulse keeps mattering). We run it on the Pythia ladder (70M–2.8B), an untrained control, and three base/instruct pairs, against seven pre-registered predictions.
+
 Our 3 main findings: (1) LLM-PCI does not order models by scale — the apparent trend is a layer-count artifact. (2) ISI: trained models do ignite — below a threshold pulse strength almost nothing spreads, above it the response goes global — but an untrained network switches just as sharply, only at a far lower threshold and indiscriminately. So training installs *where* the gate sits, not how sharp it is — and instruct tuning lowers that gate ~3× (a tenth of what our uncontrolled first protocol showed). (3) TIH: a pulse's purely internal influence fades within ~4–7 tokens at every scale — a transformer's long-range memory lives on the page it writes, not in the mind.
 
 ---
@@ -54,7 +53,7 @@ How long a perturbation of *internal* state influences future computation beyond
 
 ### 3.5 Models, prompts, anesthesia
 
-Pythia ladder — 70M (6 layers), 410M (24), 1.4B (24), 2.8B (32) — plus **random-init-410m** (same architecture, untrained) as the structure-without-function control. For P5, three base/instruct pairs: Qwen2.5-7B (2024), Granite-4.1-8B (2026), Qwen3.5-9B (2026, hybrid DeltaNet/attention); instruct prompts chat-templated. 20 fixed-seed mixed-register prompts, 20 trials per condition, T = 64; all CIs are 95% bootstrap over prompts. The anesthesia ladder (`candle/anesthesia.py`: graded attention-head dropout and sliding-window context amnesia on pythia-410m; correctness gates in Appendix D) supplies the dose-response validation. All runs on single-GPU HF Jobs; total GPU spend for every number in this report ≈ $15.30, and every post-hoc control re-derives from archived per-trial artifacts on CPU.
+Pythia ladder — 70M (6 layers), 410M (24), 1.4B (24), 2.8B (32) — plus **random-init-410m** (same architecture, untrained) as the structure-without-function control. For P5, three base/instruct pairs: Qwen2.5-7B (2024), Granite-4.1-8B (2026), Qwen3.5-9B (2026, hybrid DeltaNet/attention); instruct prompts chat-templated. 20 fixed-seed mixed-register prompts, 20 trials per condition, T = 64; all CIs are 95% bootstrap over prompts. The anesthesia ladder (`candle/anesthesia.py`: graded attention-head dropout and sliding-window context amnesia on pythia-410m; correctness gates in Appendix D) supplies the dose-response validation. All runs on single-GPU HF Jobs; total GPU spend for every number in this report ≈ $19 and every post-hoc control re-derives from archived per-trial artifacts on CPU.
 
 ---
 
