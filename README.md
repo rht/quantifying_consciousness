@@ -239,3 +239,31 @@ Local analysis (no GPU): `scripts/analyze_isi_qwen.py` /
 paired prompt-bootstrap CIs for the
 instruct-minus-base differences, `results/isi_*_analysis.md`, and
 `results/figures/isi_*_dose_response.png`.
+
+### Clamped ISI + trial-level bimodality (soundness controls)
+
+The unclamped k-sweep is contaminated by the autoregressive token
+cascade (one flipped argmax → total divergence — an ignition-shaped
+nonlinearity even without workspace dynamics), and a sigmoidal
+trial-averaged E(k) alone cannot rule out threshold-plus-heterogeneity
+(see `PLAN_soundness_review.md`). Two controls:
+
+- `jobs/run_isi_clamped.py` — reruns the `isi-qwen-1` config (identical
+  direction seeds → trial-matched) under the KV-clamp: teacher-forced
+  clean tokens, pulse carried only by internal KV state. Adds
+  `E_vbeh` (would-be argmax flips under identical context, via
+  `ExtTrace.own_argmax`) and `kl_late` (graded KL broadcast). Run:
+  `isi-clamped-qwen-1`.
+- `scripts/analyze_bimodality.py <isi parquet>` — per-dose Hartigan dip
+  + 1-vs-2-component GMM delta-BIC on per-trial E, pooled and
+  per-prompt: the single-trial all-or-none test GNW actually predicts.
+- `scripts/analyze_isi_clamped.py` — clamped fits, paired
+  clamped-vs-unclamped and base-vs-instruct bootstraps,
+  `results/figures/isi_clamped.png`.
+
+Headline (`results/isi_clamped_analysis.md`): sigmoidal E(k) survives
+clamping (it is not the cascade); the P5 threshold shift survives at
+~3x (the ~30x unclamped figure was cascade + null inflation); the base
+model's internal transition is trial-level all-or-none while the
+instruct model's is graded; >=90% of unclamped *behavioral* broadcast
+is the model reading its own outputs (clamped E_vbeh amp 0.056).

@@ -91,6 +91,12 @@ class ExtTrace:
     tokens: np.ndarray  # [batch, T] int64 token ids (tau=0 = pulse token)
     kl_to_ref: np.ndarray  # [batch, T] float32: KL(row_b || row_0) of the
     #                        next-token distribution at each offset tau
+    own_argmax: np.ndarray  # [batch, T] int64: each row's OWN greedy argmax
+    #   at every step. In mode="free" own_argmax[b, t] is the token row b
+    #   emits at tau=t+1; in mode="clamp" it is the token row b WOULD have
+    #   emitted had it not been teacher-forced -- the carrier of the
+    #   "virtual behavioral" broadcast measure (token flips with the
+    #   output-cascade route severed).
     prompt_len: int
 
     def diverged_at(self, b: int) -> int | None:
@@ -426,6 +432,7 @@ class PerturbationEngine:
             )
             tokens = torch.empty(batch, T, dtype=torch.long)
             kl = torch.empty(batch, T, dtype=torch.float32)
+            own_argmax = torch.empty(batch, T, dtype=torch.long)
 
             def store(dst, hs):
                 for l in range(self.n_layers):
@@ -469,6 +476,7 @@ class PerturbationEngine:
             store(resid[:, :, 0, :], out.hidden_states)
             tokens[:, 0] = ids[:, -1].cpu()
             record_kl(0, out.logits[:, -1, :])
+            own_argmax[:, 0] = out.logits[:, -1, :].argmax(dim=-1).cpu()
             next_ids = next_input(out.logits[:, -1, :], 1)
 
             # --- generation steps ---
@@ -491,6 +499,7 @@ class PerturbationEngine:
                 store(resid[:, :, t, :], out.hidden_states)
                 tokens[:, t] = next_ids[:, 0].cpu()
                 record_kl(t, out.logits[:, -1, :])
+                own_argmax[:, t] = out.logits[:, -1, :].argmax(dim=-1).cpu()
                 if t + 1 < T:
                     next_ids = next_input(out.logits[:, -1, :], t + 1)
         finally:
@@ -499,7 +508,8 @@ class PerturbationEngine:
 
         return ExtTrace(
             resid=resid.numpy(), tokens=tokens.numpy(),
-            kl_to_ref=kl.numpy(), prompt_len=prompt_len,
+            kl_to_ref=kl.numpy(), own_argmax=own_argmax.numpy(),
+            prompt_len=prompt_len,
         )
 
     # ------------------------------------------------------------------ #

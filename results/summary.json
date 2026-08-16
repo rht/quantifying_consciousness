@@ -1,127 +1,148 @@
 {
- "_conventions": {
-  "shape": "{model: {pci: [mean, lo, hi], isi: ..., tih: ...}}; 95% bootstrap CIs over prompts; null = not measured (or gated) for that model",
-  "pci": "PCI_ss, shuffle-surrogate-normalized perturbational complexity (phase1-full-3; noise == 1.0)",
-  "isi": "ISI Hill coefficient of the mechanistic E(k) logistic fit (isi-full-1 / isi-qwen-1 / isi-granite-1 / isi-qwen35-1). Qwen2.5-7B base fit is right-censored (k_mid beyond grid); see results/isi_qwen_analysis.md. Qwen3.5-9B-Instruct = HF repo Qwen/Qwen3.5-9B, measured on k-grid [0.003, 2] (shifted down per PLAN sec 9); see results/isi_qwen35_analysis.md",
-  "tih": "clamped (internal-route) TIH50, median per-trial KL half-life in tokens (tih-full-1). random-init-410m is null: 0% of trials clear the 0.01-nat response gate (KL1 ~ 7e-5); see results/tih_analysis_summary.json"
- },
+  "_conventions": {
+    "shape": "{model: {pci: [mean, lo, hi], isi: ..., tih: ...}}; 95% bootstrap CIs over prompts; null = not measured (or gated) for that model",
+    "pci": "PCI_ss, shuffle-surrogate-normalized perturbational complexity (phase1-full-3; noise == 1.0)",
+    "isi": "ISI Hill coefficient of the mechanistic E(k) logistic fit (isi-full-1 / isi-qwen-1 / isi-granite-1 / isi-qwen35-1). Qwen2.5-7B base fit is right-censored (k_mid beyond grid); see results/isi_qwen_analysis.md. Qwen3.5-9B-Instruct = HF repo Qwen/Qwen3.5-9B, measured on k-grid [0.003, 2] (shifted down per PLAN sec 9); see results/isi_qwen35_analysis.md",
+    "tih": "clamped (internal-route) TIH50, median per-trial KL half-life in tokens (tih-full-1). random-init-410m is null: 0% of trials clear the 0.01-nat response gate (KL1 ~ 7e-5); see results/tih_analysis_summary.json",
+    "isi_clamped": "Hill coefficient of clamped E(k) (KV-clamp: teacher-forced clean tokens, cascade route severed); k_mid_clamped = clamped ignition threshold; run isi-clamped-qwen-1, see results/isi_clamped_analysis.md"
+  },
   "pythia-70m": {
-   "pci": [
-    0.791,
-    0.766,
-    0.816
-   ],
-   "isi": [
-    0.849,
-    0.094,
-    196.091
-   ],
-   "tih": [
-    3.831,
-    2.523,
-    5.928
-   ]
+    "pci": [
+      0.791,
+      0.766,
+      0.816
+    ],
+    "isi": [
+      0.849,
+      0.094,
+      196.091
+    ],
+    "tih": [
+      3.831,
+      2.523,
+      5.928
+    ]
   },
   "pythia-410m": {
-   "pci": [
-    0.536,
-    0.499,
-    0.571
-   ],
-   "isi": [
-    1.66,
-    0.819,
-    3.085
-   ],
-   "tih": [
-    7.437,
-    4.749,
-    10.673
-   ]
+    "pci": [
+      0.536,
+      0.499,
+      0.571
+    ],
+    "isi": [
+      1.66,
+      0.819,
+      3.085
+    ],
+    "tih": [
+      7.437,
+      4.749,
+      10.673
+    ]
   },
   "pythia-1.4b": {
-   "pci": [
-    0.494,
-    0.467,
-    0.52
-   ],
-   "isi": [
-    3.313,
-    2.488,
-    4.854
-   ],
-   "tih": [
-    5.841,
-    3.604,
-    8.677
-   ]
+    "pci": [
+      0.494,
+      0.467,
+      0.52
+    ],
+    "isi": [
+      3.313,
+      2.488,
+      4.854
+    ],
+    "tih": [
+      5.841,
+      3.604,
+      8.677
+    ]
   },
   "pythia-2.8b": {
-   "pci": [
-    0.426,
-    0.408,
-    0.445
-   ],
-   "isi": [
-    3.641,
-    3.058,
-    4.836
-   ],
-   "tih": [
-    5.76,
-    4.083,
-    7.669
-   ]
+    "pci": [
+      0.426,
+      0.408,
+      0.445
+    ],
+    "isi": [
+      3.641,
+      3.058,
+      4.836
+    ],
+    "tih": [
+      5.76,
+      4.083,
+      7.669
+    ]
   },
   "random-init-410m": {
-   "pci": [
-    0.507,
-    0.485,
-    0.527
-   ],
-   "isi": [
-    1.356,
-    1.168,
-    3.075
-   ],
-   "tih": null
+    "pci": [
+      0.507,
+      0.485,
+      0.527
+    ],
+    "isi": [
+      1.356,
+      1.168,
+      3.075
+    ],
+    "tih": null
   },
   "Qwen2.5-7B": {
-   "pci": null,
-   "isi": [
-    1.6,
-    1.03,
-    2.393
-   ],
-   "tih": null
+    "pci": null,
+    "isi": [
+      1.6,
+      1.03,
+      2.393
+    ],
+    "tih": null,
+    "isi_clamped": [
+      1.71,
+      1.35,
+      2.21
+    ],
+    "k_mid_clamped": [
+      0.618,
+      0.469,
+      0.83
+    ]
   },
   "Qwen2.5-7B-Instruct": {
-   "pci": null,
-   "isi": [
-    0.844,
-    0.664,
-    1.341
-   ],
-   "tih": null
+    "pci": null,
+    "isi": [
+      0.844,
+      0.664,
+      1.341
+    ],
+    "tih": null,
+    "isi_clamped": [
+      2.52,
+      2.31,
+      2.81
+    ],
+    "k_mid_clamped": [
+      0.2,
+      0.171,
+      0.229
+    ]
   },
- "granite-4.1-8b-base": {
-  "pci": null,
-  "isi": [
-   1.598,
-   1.184,
-   3.673
-  ],
-  "tih": null
- },
- "granite-4.1-8b": {
-  "pci": null,
-  "isi": [
-   1.115,
-   0.868,
-   1.561
-  ],
-  "tih": null
- },
+  "granite-4.1-8b-base": {
+    "pci": null,
+    "isi": [
+      1.598,
+      1.184,
+      3.673
+    ],
+    "tih": null
+  },
+  "granite-4.1-8b": {
+    "pci": null,
+    "isi": [
+      1.115,
+      0.868,
+      1.561
+    ],
+    "tih": null
+  },
   "Qwen3.5-9B-Base": {
     "pci": null,
     "isi": [
