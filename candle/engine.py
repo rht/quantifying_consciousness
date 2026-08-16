@@ -37,7 +37,10 @@ from transformers import AutoConfig, AutoModelForCausalLM, AutoTokenizer  # noqa
 
 def _get_layers(model):
     """Return the decoder block ModuleList for common HF architectures."""
-    for path in ("gpt_neox.layers", "model.layers", "transformer.h"):
+    # "model.language_model.layers": multimodal wrappers whose text decoder
+    # is nested (e.g. Qwen3.5 ForConditionalGeneration; text-only use).
+    for path in ("gpt_neox.layers", "model.layers", "transformer.h",
+                 "model.language_model.layers"):
         obj = model
         try:
             for attr in path.split("."):
@@ -127,18 +130,43 @@ class PerturbationEngine:
             model = AutoModelForCausalLM.from_config(config)
             model = model.to(dtype)
         else:
-            model = AutoModelForCausalLM.from_pretrained(
-                model_name, torch_dtype=dtype, attn_implementation="eager"
-            )
+            model = self._load_pretrained(model_name, dtype)
         self.model = model.to(device).eval()
         self.layers = _get_layers(self.model)
         self.n_layers = len(self.layers)
-        self.d_model = self.model.config.hidden_size
+        cfg = self.model.config
+        # multimodal wrappers keep the decoder dims in a nested text_config
+        self.d_model = getattr(cfg, "hidden_size", None) or getattr(
+            cfg, "text_config"
+        ).hidden_size
         self.pulse_layer = int(round(pulse_layer_frac * self.n_layers))
         self.pulse_layer = min(max(self.pulse_layer, 0), self.n_layers - 1)
         # Filled by fit_directions():
         self.median_norm: float | None = None
         self._cov_chol: np.ndarray | None = None
+
+    @staticmethod
+    def _load_pretrained(model_name: str, dtype):
+        """AutoModelForCausalLM with fallbacks for multimodal wrappers
+        (Qwen3.5 registers only under AutoModelForImageTextToText) and for
+        architectures that reject attn_implementation='eager' (hybrid
+        linear-attention stacks)."""
+        loaders = [AutoModelForCausalLM]
+        try:
+            from transformers import AutoModelForImageTextToText
+            loaders.append(AutoModelForImageTextToText)
+        except ImportError:
+            pass
+        err = None
+        for loader in loaders:
+            for kwargs in ({"attn_implementation": "eager"}, {}):
+                try:
+                    return loader.from_pretrained(
+                        model_name, torch_dtype=dtype, **kwargs
+                    )
+                except (ValueError, KeyError) as e:
+                    err = e
+        raise ValueError(f"cannot load {model_name}: {err}")
 
     # ------------------------------------------------------------------ #
     # Direction statistics (covariance-matched sampling)
@@ -202,6 +230,9 @@ class PerturbationEngine:
                 add_generation_prompt=True,
                 return_tensors="pt",
             )
+            # transformers v5 returns a BatchEncoding here, v4 a tensor
+            if not torch.is_tensor(ids):
+                ids = ids["input_ids"]
         else:
             ids = self.tokenizer(prompt, return_tensors="pt").input_ids
         return ids.to(self.device)
