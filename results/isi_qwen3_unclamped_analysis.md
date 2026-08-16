@@ -2,7 +2,7 @@
 
 Runs `isi-qwen3-1a`/`1b` (k in [0.01, 8]) and `isi-qwen3-2a`/`2b` (k in [0.01, 128]), 16 log-spaced k each: 20 prompts x 20 trials, T=64, bf16, covariance-matched directions, pulse layer at 0.4 depth, distal region l >= pulse_layer+4, tau > 8. All five conditions are pretrain-only (no chat template); the control is `Qwen3-1.7B-Base` re-initialized from config, mirroring the `pythia-410m` random-init floor of the Pythia sweep.
 
-**Protocol: unclamped.** Generation runs free, so the pulse reaches distal computation by two routes -- internal state and the model's own re-read output tokens. This is the same protocol as the Pythia sweep (`report/figures/isi_dose_response.png`), which is what makes the two figures comparable. The KV-clamped companion, which severs the token route, is reported separately in `results/isi_qwen3_analysis.md`.
+**Protocol: unclamped.** Generation runs free, so the pulse reaches distal computation by two routes -- internal state and the model's own re-read output tokens. This is the same protocol as the Pythia sweep (`report/figures/isi_pythia_unclamped_dose_response.png`), which is what makes the two figures comparable. The KV-clamped companion, which severs the token route, is reported separately in `results/isi_qwen3_analysis.md`.
 
 **Binarization thresholds.** Per the Casali convention in `jobs/run_isi_qwen3.py`, each (run, model) threshold theta is the 99th percentile of that run's own k=0.01 sham rows pooled over prompts and trials -- which is why every model's E(0.01) is 0.010 by construction. Both batches share k_min = 0.01, so their thresholds estimate the same quantity; the batches are merged into one 31-point dose axis per model for the primary fit.
 

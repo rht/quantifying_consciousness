@@ -112,6 +112,6 @@ fig.suptitle(
     "4-parameter logistic fits in ln k",
     fontsize=11, y=1.02)
 fig.tight_layout()
-fig.savefig(f"{ROOT}/results/figures/isi_dose_response.png", dpi=160,
+fig.savefig(f"{ROOT}/results/figures/isi_pythia_unclamped_dose_response.png", dpi=160,
             bbox_inches="tight")
 print("saved")

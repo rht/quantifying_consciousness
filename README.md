@@ -259,7 +259,7 @@ trial-averaged E(k) alone cannot rule out threshold-plus-heterogeneity
   per-prompt: the single-trial all-or-none test GNW actually predicts.
 - `scripts/analyze_isi_clamped.py` — clamped fits, paired
   clamped-vs-unclamped and base-vs-instruct bootstraps,
-  `results/figures/isi_clamped.png`.
+  `results/figures/isi_qwen25_clamped_dose_response.png`.
 
 Headline (`results/isi_clamped_analysis.md`): sigmoidal E(k) survives
 clamping (it is not the cascade); the P5 threshold shift survives at

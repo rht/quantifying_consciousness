@@ -6,7 +6,7 @@ resample for both models) CIs for the instruct-minus-base differences in
 ISI, ln k_mid, and amp, then writes:
 
   results/isi_qwen35_analysis.md
-  results/figures/isi_qwen35_dose_response.png
+  results/figures/isi_qwen35_unclamped_dose_response.png
 
 Architecture caveat carried into the writeup: Qwen3.5-9B is a hybrid
 stack — 24/32 decoder layers are gated-DeltaNet linear attention, only
@@ -150,7 +150,7 @@ def main():
                  fontsize=10)
     fig.tight_layout(rect=(0, 0, 1, 0.94))
     figpath = os.path.join(ROOT, "results", "figures",
-                           "isi_qwen35_dose_response.png")
+                           "isi_qwen35_unclamped_dose_response.png")
     os.makedirs(os.path.dirname(figpath), exist_ok=True)
     fig.savefig(figpath, facecolor="white")
     print("wrote", figpath)

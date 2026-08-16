@@ -166,4 +166,4 @@ Artifacts: `jobs/run_isi_qwen3_clamped.py` (runner),
 `scripts/analyze_isi_qwen3.py` (analysis + figure, multiprocessing
 bootstrap), `results/isi-qwen3-clamped-1/` (merged parquet + summary +
 per-trial KL curves; source runs `-1a/-1b/-1c` kept alongside),
-`report/figures/isi_qwen3_dose_response.png`.
+`report/figures/isi_qwen3_clamped_dose_response.png`.

@@ -1,7 +1,7 @@
 """CLAMPED ISI dose-response across the Qwen3 pretrain-only scale ladder.
 
 Modern-family replication of the Pythia scale sweep
-(`report/plot_isi.py` / `report/figures/isi_dose_response.png`) on
+(`report/plot_isi.py` / `report/figures/isi_pythia_unclamped_dose_response.png`) on
 Qwen3-0.6B/1.7B/4B/8B-Base plus a random-init control re-initialized from
 the Qwen3-1.7B-Base config.
 
@@ -19,7 +19,7 @@ clamped protocol is reported.
 
 Reads results/isi-qwen3-clamped-1/isi_clamped.parquet and writes:
 
-  results/figures/isi_qwen3_dose_response.png  (+ copy in report/figures/)
+  results/figures/isi_qwen3_clamped_dose_response.png  (+ copy in report/figures/)
   results/isi_qwen3_analysis.md
   results/isi-qwen3-clamped-1/local_fits.json
 
@@ -353,11 +353,11 @@ def main():
         fontsize=10.5, y=1.06)
     fig.tight_layout()
     figpath = os.path.join(ROOT, "results", "figures",
-                           "isi_qwen3_dose_response.png")
+                           "isi_qwen3_clamped_dose_response.png")
     os.makedirs(os.path.dirname(figpath), exist_ok=True)
     fig.savefig(figpath, dpi=160, bbox_inches="tight")
     rep = os.path.join(ROOT, "report", "figures",
-                       "isi_qwen3_dose_response.png")
+                       "isi_qwen3_clamped_dose_response.png")
     os.makedirs(os.path.dirname(rep), exist_ok=True)
     shutil.copyfile(figpath, rep)
     print("wrote", figpath, "and", rep)

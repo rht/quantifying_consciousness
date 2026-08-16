@@ -17,7 +17,7 @@ answers three questions:
 
 Writes:
   results/isi_clamped_analysis.md          (stats; verdict filled by hand)
-  results/figures/isi_clamped.png          (dose-response + trial histograms)
+  results/figures/isi_qwen25_clamped_dose_response.png          (dose-response + trial histograms)
   results/isi-clamped-qwen-1/local_fits.json
 
 Run (no torch):
@@ -277,7 +277,7 @@ def main():
                  "autoregressive token-cascade route? (Qwen2.5-7B pair)",
                  fontsize=11)
     fig.tight_layout(rect=[0, 0, 1, 0.95])
-    figpath = os.path.join(ROOT, "results", "figures", "isi_clamped.png")
+    figpath = os.path.join(ROOT, "results", "figures", "isi_qwen25_clamped_dose_response.png")
     os.makedirs(os.path.dirname(figpath), exist_ok=True)
     fig.savefig(figpath, facecolor="white")
     print("wrote", figpath)

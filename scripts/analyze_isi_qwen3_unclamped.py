@@ -1,7 +1,7 @@
 """UNCLAMPED ISI dose-response across the Qwen3 pretrain-only scale ladder.
 
 Modern-family replication of the Pythia scale sweep
-(`report/plot_isi.py` / `report/figures/isi_dose_response.png`) on
+(`report/plot_isi.py` / `report/figures/isi_pythia_unclamped_dose_response.png`) on
 Qwen3-0.6B/1.7B/4B/8B-Base plus a random-init control re-initialized from
 the Qwen3-1.7B-Base config -- under the **original unclamped protocol**
 (free generation; the pulse propagates both through internal state and
@@ -458,7 +458,7 @@ def main():
         "**Protocol: unclamped.** Generation runs free, so the pulse "
         "reaches distal computation by two routes -- internal state and "
         "the model's own re-read output tokens. This is the same protocol "
-        "as the Pythia sweep (`report/figures/isi_dose_response.png`), "
+        "as the Pythia sweep (`report/figures/isi_pythia_unclamped_dose_response.png`), "
         "which is what makes the two figures comparable. The KV-clamped "
         "companion, which severs the token route, is reported separately "
         "in `results/isi_qwen3_analysis.md`.\n")

@@ -6,7 +6,7 @@ resample for both models) CIs for the instruct-minus-base differences in
 ISI, ln k_mid, and amp, then writes:
 
   results/isi_granite_analysis.md
-  results/figures/isi_granite_dose_response.png
+  results/figures/isi_granite_unclamped_dose_response.png
 
 Run (numpy/scipy/pandas only, no torch):
   uv run --with numpy --with scipy --with pandas --with pyarrow \
@@ -139,7 +139,7 @@ def main():
                  "Dotted lines: fitted ignition threshold k_mid.",
                  fontsize=10)
     fig.tight_layout(rect=(0, 0, 1, 0.94))
-    figpath = os.path.join(ROOT, "results", "figures", "isi_granite_dose_response.png")
+    figpath = os.path.join(ROOT, "results", "figures", "isi_granite_unclamped_dose_response.png")
     os.makedirs(os.path.dirname(figpath), exist_ok=True)
     fig.savefig(figpath, facecolor="white")
     print("wrote", figpath)
