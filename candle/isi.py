@@ -20,6 +20,20 @@ Pipeline
    ISI = 1/s = Hill coefficient = 4/amp * (midpoint slope dE/dx).
 4. delta_aic = AIC(linear) - AIC(logistic): POSITIVE favors the logistic,
    i.e. "there is ignition"; <= 0 means graded/linear response.
+
+   NOTE (soundness review item 4): the linear baseline is a weak straw man.
+   E is bounded in [0, 1] and saturates, so a straight line necessarily
+   loses at the tails and delta_aic is positive almost by construction.
+   The *honest* comparison holds the functional form fixed and varies only
+   the cooperativity exponent: free-n Hill vs the SAME Hill with n = 1
+   (Michaelis-Menten / graded saturation, E = base + amp * k/(k_half + k)).
+   In ln-dose space n = 1 is exactly logistic4 with s = 1, so the n = 1
+   model is strictly nested in the free-n model with one parameter fewer.
+   delta_aic_hill = AIC(Hill n=1) - AIC(Hill free n): POSITIVE means the
+   extra cooperativity parameter earns its keep (ignition-like); <= 0 means
+   plain graded saturation explains the curve. Both are reported; a claim
+   of ignition should require delta_aic_hill > 0 *and* a bootstrap CI on
+   n = ISI that excludes 1.
 5. Ignition latency: first tau at which the distal-layer region activates.
 
 All functions are numpy/scipy-only so this module is testable without torch.
@@ -134,6 +148,58 @@ def fit_logistic(x: np.ndarray, y: np.ndarray):
     return best
 
 
+def hill_n1(x, base, amp, x0):
+    """Hill with the cooperativity exponent pinned to n = 1, in x = ln(k).
+
+    Identical to ``logistic4(x, base, amp, x0, 1.0)``; in k units this is
+    Michaelis-Menten saturation E = base + amp * k / (k_half + k) with
+    k_half = exp(x0). Strictly nested inside logistic4 (one parameter
+    fewer), which is what makes the AIC comparison meaningful.
+    """
+    return logistic4(x, base, amp, x0, 1.0)
+
+
+def fit_hill_n1(x: np.ndarray, y: np.ndarray):
+    """Multi-start bounded n = 1 Hill fit. Returns ((base, amp, x0), sse)
+    or None. Same bounds/starts as :func:`fit_logistic` minus the s axis."""
+    x = np.asarray(x, dtype=np.float64)
+    y = np.asarray(y, dtype=np.float64)
+    lo = [0.0, 1e-6, x.min() - 2.0]
+    hi = [1.0, 1.0, x.max() + 2.0]
+    base0 = float(np.clip(y.min(), 0.0, 1.0))
+    amp0 = float(np.clip(max(y.max() - y.min(), 1e-3), 1e-6, 1.0))
+    best = None
+    for x0_init in np.percentile(x, [10.0, 25.0, 50.0, 75.0, 90.0]):
+        p0 = [base0, amp0, float(x0_init)]
+        try:
+            popt, _ = curve_fit(hill_n1, x, y, p0=p0, bounds=(lo, hi),
+                                maxfev=20_000)
+        except (RuntimeError, ValueError):
+            continue
+        sse = float(((hill_n1(x, *popt) - y) ** 2).sum())
+        if best is None or sse < best[1]:
+            best = (tuple(float(v) for v in popt), sse)
+    return best
+
+
+def _refit_logistic_from(x: np.ndarray, y: np.ndarray, p0):
+    """Single bounded logistic fit seeded at p0. Returns (params, sse) or
+    None. Used to guarantee the free-n Hill fit is never worse than its own
+    n = 1 special case (multi-start can otherwise miss it)."""
+    x = np.asarray(x, dtype=np.float64)
+    y = np.asarray(y, dtype=np.float64)
+    lo = [0.0, 1e-6, x.min() - 2.0, 1e-3]
+    hi = [1.0, 1.0, x.max() + 2.0, 20.0]
+    p0 = [float(np.clip(v, l, h)) for v, l, h in zip(p0, lo, hi)]
+    try:
+        popt, _ = curve_fit(logistic4, x, y, p0=p0, bounds=(lo, hi),
+                            maxfev=20_000)
+    except (RuntimeError, ValueError):
+        return None
+    sse = float(((logistic4(x, *popt) - y) ** 2).sum())
+    return tuple(float(v) for v in popt), sse
+
+
 def fit_linear(x: np.ndarray, y: np.ndarray):
     """OLS line y = a + b*x. Returns ((a, b), sse)."""
     x = np.asarray(x, dtype=np.float64)
@@ -159,6 +225,17 @@ def isi_from_curve(k: np.ndarray, E: np.ndarray) -> dict:
     aic_linear, delta_aic (= AIC_linear - AIC_logistic; positive favors
     logistic = ignition), n_points. Failed logistic fits give NaN logistic
     fields.
+
+    Hill n=1 baseline (soundness review item 4), reported alongside the
+    legacy linear comparison so both are available:
+    hill1_base, hill1_amp, hill1_x0, k_half_n1 (= e^hill1_x0),
+    sse_hill1, aic_hill1 (3 params), and
+    delta_aic_hill = aic_hill1 - aic_hill_free: POSITIVE favors letting n
+    float (cooperative/ignition-like), <= 0 means graded Michaelis-Menten
+    saturation already explains the curve. aic_hill_free/sse_hill_free/
+    isi_hill describe the free-n fit actually used in that comparison;
+    they equal the logistic fields unless the multi-start missed the n = 1
+    region, in which case a reseeded refit is used and hill_reseeded=True.
     """
     k = np.asarray(k, dtype=np.float64)
     E = np.asarray(E, dtype=np.float64)
@@ -167,7 +244,10 @@ def isi_from_curve(k: np.ndarray, E: np.ndarray) -> dict:
     n = k.size
     out: dict = {"n_points": int(n)}
     nan_keys = ("base", "amp", "x0", "s", "k_mid", "isi", "midpoint_slope",
-                "sse_logistic", "aic_logistic", "delta_aic")
+                "sse_logistic", "aic_logistic", "delta_aic",
+                "hill1_base", "hill1_amp", "hill1_x0", "k_half_n1",
+                "sse_hill1", "aic_hill1", "sse_hill_free", "aic_hill_free",
+                "isi_hill", "delta_aic_hill")
     if n < 5:
         out.update({key: float("nan") for key in nan_keys})
         out.update(lin_a=float("nan"), lin_b=float("nan"),
@@ -194,6 +274,41 @@ def isi_from_curve(k: np.ndarray, E: np.ndarray) -> dict:
         aic_logistic=aic_log,
         delta_aic=aic_lin - aic_log,
     )
+
+    # ---- honest baseline: same Hill form with n pinned to 1 ------------
+    h1 = fit_hill_n1(x, E)
+    if h1 is None:
+        out.update({key: float("nan") for key in
+                    ("hill1_base", "hill1_amp", "hill1_x0", "k_half_n1",
+                     "sse_hill1", "aic_hill1", "sse_hill_free",
+                     "aic_hill_free", "isi_hill", "delta_aic_hill")})
+        out["hill_reseeded"] = False
+        return out
+    (b1, a1, x01), sse_h1 = h1
+    # The n = 1 model is nested in the free-n model, so the free fit must
+    # not be worse. If the multi-start missed it, reseed at the n = 1
+    # optimum and use that (better) free fit for the Hill-vs-Hill AIC.
+    sse_free, s_free = sse_log, s
+    reseeded = False
+    if sse_h1 < sse_log:
+        refit = _refit_logistic_from(x, E, (b1, a1, x01, 1.0))
+        if refit is not None and refit[1] < sse_free:
+            sse_free, s_free = refit[1], refit[0][3]
+            reseeded = True
+        if sse_h1 < sse_free:  # still worse: fall back to the n = 1 fit
+            sse_free, s_free = sse_h1, 1.0
+            reseeded = True
+    aic_h1 = _aic(sse_h1, n, 3)
+    aic_free = _aic(sse_free, n, 4)
+    out.update(
+        hill1_base=b1, hill1_amp=a1, hill1_x0=x01,
+        k_half_n1=float(np.exp(x01)),
+        sse_hill1=sse_h1, aic_hill1=aic_h1,
+        sse_hill_free=sse_free, aic_hill_free=aic_free,
+        isi_hill=1.0 / s_free,
+        delta_aic_hill=aic_h1 - aic_free,
+        hill_reseeded=bool(reseeded),
+    )
     return out
 
 
@@ -208,14 +323,17 @@ def bootstrap_isi(
 
     curves : [n_prompts, n_k] per-prompt mean E(k) curves (NaN rows dropped).
     Refits the mean curve of each prompt resample. Returns
-    {isi: [mean_fit, lo, hi], delta_aic: [...], k_mid: [...], n_ok}.
+    {isi: [point_fit, lo, hi], delta_aic: [...], k_mid: [...],
+     delta_aic_hill: [...], isi_hill: [...], n_ok}, where delta_aic_hill is
+    the honest free-n-vs-n=1 Hill comparison (see module docstring).
     """
     curves = np.asarray(curves, dtype=np.float64)
     keep = np.isfinite(curves).all(axis=1)
     curves = curves[keep]
     n_p = curves.shape[0]
     point = isi_from_curve(k_grid, curves.mean(axis=0)) if n_p else {}
-    stats = {"isi": [], "delta_aic": [], "k_mid": []}
+    stats = {"isi": [], "delta_aic": [], "k_mid": [],
+             "delta_aic_hill": [], "isi_hill": []}
     rng = np.random.default_rng(seed)
     n_ok = 0
     for _ in range(n_boot if n_p > 1 else 0):
@@ -225,13 +343,14 @@ def bootstrap_isi(
             continue
         n_ok += 1
         for key in stats:
-            stats[key].append(fit[key])
+            stats[key].append(fit.get(key, float("nan")))
     out = {"n_prompts": int(n_p), "n_boot_ok": int(n_ok)}
     for key in stats:
         center = point.get(key, float("nan"))
-        if len(stats[key]) >= 10:
-            lo = float(np.percentile(stats[key], 100 * alpha / 2))
-            hi = float(np.percentile(stats[key], 100 * (1 - alpha / 2)))
+        vals = [v for v in stats[key] if np.isfinite(v)]
+        if len(vals) >= 10:
+            lo = float(np.percentile(vals, 100 * alpha / 2))
+            hi = float(np.percentile(vals, 100 * (1 - alpha / 2)))
         else:
             lo = hi = float("nan")
         out[key] = [float(center), lo, hi]

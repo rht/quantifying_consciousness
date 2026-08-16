@@ -7,8 +7,10 @@ from candle.isi import (
     broadcast_extent,
     default_k_grid,
     distal_layer_min,
+    fit_hill_n1,
     fit_linear,
     fit_logistic,
+    hill_n1,
     ignition_latency,
     isi_from_curve,
     late_distal_mask,
@@ -165,6 +167,84 @@ def test_isi_from_curve_replicated_points():
 def test_isi_from_curve_too_few_points():
     out = isi_from_curve([0.1, 1.0], [0.0, 1.0])
     assert np.isnan(out["isi"]) and np.isnan(out["delta_aic"])
+
+
+# ------------------------------------------------------------------ #
+# Hill n=1 baseline (soundness review item 4)
+# ------------------------------------------------------------------ #
+
+
+def test_hill_n1_is_michaelis_menten():
+    """hill_n1 in ln-dose space equals E = base + amp*k/(k_half+k)."""
+    k = default_k_grid()
+    k_half = 0.7
+    got = hill_n1(np.log(k), 0.05, 0.8, np.log(k_half))
+    want = 0.05 + 0.8 * k / (k_half + k)
+    assert np.allclose(got, want)
+
+
+def test_fit_hill_n1_recovers_params():
+    k = default_k_grid()
+    x = np.log(k)
+    y = hill_n1(x, 0.03, 0.7, 0.25)
+    (base, amp, x0), sse = fit_hill_n1(x, y)
+    assert sse < 1e-8
+    assert base == pytest.approx(0.03, abs=0.01)
+    assert amp == pytest.approx(0.7, abs=0.02)
+    assert x0 == pytest.approx(0.25, abs=0.05)
+
+
+def test_graded_saturation_negative_delta_aic_hill():
+    """Michaelis-Menten data: the LINEAR baseline still loses badly (the
+    misspecification the review flagged), but the honest n=1 Hill baseline
+    wins -- delta_aic_hill <= 0 and n is near 1."""
+    rng = np.random.default_rng(11)
+    k = default_k_grid()
+    x = np.log(k)
+    E = hill_n1(x, 0.02, 0.8, 0.0) + rng.normal(0, 0.005, size=k.size)
+    out = isi_from_curve(k, np.clip(E, 0, 1))
+    assert out["delta_aic"] > 10.0        # linear baseline: "ignition!"
+    assert out["delta_aic_hill"] <= 2.0   # honest baseline: no ignition
+    assert out["isi"] == pytest.approx(1.0, abs=0.25)
+
+
+def test_sharp_sigmoid_positive_delta_aic_hill():
+    """Genuinely cooperative data (n ~ 8) beats the n=1 Hill baseline."""
+    rng = np.random.default_rng(12)
+    k = default_k_grid()
+    x = np.log(k)
+    E = logistic4(x, 0.02, 0.85, 0.2, 0.12) + rng.normal(0, 0.01, size=k.size)
+    out = isi_from_curve(k, np.clip(E, 0, 1))
+    assert out["delta_aic_hill"] > 10.0
+    assert out["isi_hill"] > 4.0
+    assert out["k_half_n1"] > 0
+
+
+def test_free_hill_never_worse_than_n1():
+    """The n=1 model is nested, so the free-n SSE must not exceed it."""
+    rng = np.random.default_rng(13)
+    k = default_k_grid()
+    x = np.log(k)
+    for s_true in (0.1, 0.5, 1.0, 2.0, 5.0):
+        E = np.clip(logistic4(x, 0.05, 0.6, 0.1, s_true)
+                    + rng.normal(0, 0.01, size=k.size), 0, 1)
+        out = isi_from_curve(k, E)
+        assert out["sse_hill_free"] <= out["sse_hill1"] + 1e-9
+
+
+def test_bootstrap_isi_reports_hill_baseline():
+    rng = np.random.default_rng(14)
+    k = default_k_grid()
+    x = np.log(k)
+    base = hill_n1(x, 0.02, 0.8, 0.0)
+    curves = np.clip(
+        base[None, :] + rng.normal(0, 0.02, size=(10, k.size)), 0, 1)
+    out = bootstrap_isi(curves, k, n_boot=100, seed=0)
+    c, lo, hi = out["delta_aic_hill"]
+    assert np.isfinite(c) and lo <= hi
+    assert c <= 5.0  # graded data: free n does not earn its parameter
+    ic, ilo, ihi = out["isi_hill"]
+    assert ilo <= ic <= ihi
 
 
 def test_bootstrap_isi_ci_brackets_point():

@@ -2,14 +2,18 @@ import numpy as np
 import pytest
 
 from candle.pci import (
+    PCI_GATE_LEVEL,
+    PCI_NULL_ALPHA,
     binarize,
     casali_pci,
     casali_scan,
     common_grid,
     common_grid_pci,
     delta_matrix,
+    min_significant_cells,
     null_threshold,
     pci_from_traces,
+    pci_p_min,
     shuffle_pci,
 )
 
@@ -110,6 +114,107 @@ def test_pci_from_traces_no_prediv():
     out = pci_from_traces(h, h, np.ones((3, 8)), prediv_t=None)
     assert out["pci"] == 0.0
     assert np.isnan(out["pci_prediv"])
+
+
+# ---------- significant-response gate (Casali p_min guard) ----------
+
+
+def test_min_significant_cells_matches_binomial_tail():
+    # s_crit is the smallest count whose upper binomial tail drops below the
+    # gate level; s_crit - 1 must still be above it.
+    from scipy.stats import binom
+
+    for n in (384, 1536, 2048):
+        s = min_significant_cells(n)
+        assert binom.sf(s - 1, n, PCI_NULL_ALPHA) < PCI_GATE_LEVEL
+        assert binom.sf(s - 2, n, PCI_NULL_ALPHA) >= PCI_GATE_LEVEL
+        assert pci_p_min(n) == pytest.approx(s / n)
+
+
+def test_min_significant_cells_reference_values():
+    # documented in the module docstring; sizes actually used in the runs
+    assert min_significant_cells(384) == 10  # 6x64 common grid
+    assert min_significant_cells(1536) == 26  # 24x64 pythia-410m
+    assert min_significant_cells(2048) == 33  # 32x64 pythia-2.8b
+
+
+def test_gate_fires_on_near_zero_p_instead_of_blowing_up():
+    # A single suprathreshold cell: H(p) -> 0 makes the raw ratio explode.
+    L, T = 24, 64
+    B = np.zeros((L, T), dtype=np.uint8)
+    B[5, 5] = 1
+    ungated, p = casali_pci(B, p_min=0.0)
+    assert ungated > 2.0  # the pathology this guard exists for
+    gated, p2 = casali_pci(B)  # default gate
+    assert gated == 0.0 and p2 == p
+
+
+def test_gate_is_monotone_floor_over_sparse_range():
+    # every extent below p_min floors; nothing above it is touched.
+    rng = np.random.default_rng(11)
+    L, T = 24, 64
+    n = L * T
+    s_crit = min_significant_cells(n)
+    for m in (1, 2, 5, 10, s_crit - 1, s_crit, s_crit + 20, 200):
+        B = np.zeros(n, dtype=np.uint8)
+        B[rng.choice(n, m, replace=False)] = 1
+        B = B.reshape(L, T)
+        gated, _ = casali_pci(B)
+        ungated, _ = casali_pci(B, p_min=0.0)
+        if m < s_crit:
+            assert gated == 0.0
+        else:
+            assert gated == ungated
+            assert gated < 1.6  # normalization behaves once the gate passes
+
+
+def test_gate_nan_variant_and_disable():
+    B = np.zeros((24, 64), dtype=np.uint8)
+    B[5, 5] = 1
+    assert np.isnan(casali_pci(B, undefined=float("nan"))[0])
+    assert casali_pci(B, p_min=0.0)[0] > 2.0  # explicit opt-out
+    # all-zeros stays 0.0 even in the NaN variant (degenerate, not "unknown")
+    assert casali_pci(np.zeros((24, 64), np.uint8), undefined=float("nan"))[0] == 0.0
+
+
+def test_gate_leaves_normal_matrices_unchanged():
+    rng = np.random.default_rng(12)
+    for p in (0.05, 0.15, 0.5):
+        B = (rng.random(size=(24, 64)) < p).astype(np.uint8)
+        assert casali_pci(B) == casali_pci(B, p_min=0.0)
+
+
+def test_common_grid_pci_gate_uses_subsampled_size():
+    # The gate must be evaluated on the 6x64 grid actually scored (n=384,
+    # s_crit=10), not on the 24x64 parent (n=1536, s_crit=26): here 30
+    # cells clear the parent's gate but only 5 of them land on the grid.
+    rng = np.random.default_rng(13)
+    B = np.zeros((24, 64), dtype=np.uint8)
+    B[0, rng.choice(64, 5, replace=False)] = 1  # row 0 is on the grid
+    B[1, rng.choice(64, 25, replace=False)] = 1  # row 1 is not
+    assert B.sum() == 30 > min_significant_cells(24 * 64) - 1
+    assert casali_pci(B)[0] > 0.0  # parent gate passes
+    assert common_grid_pci(B, 6)[0] == 0.0  # grid gate fires (5 < 10)
+    assert common_grid_pci(B, 6, p_min=0.0)[0] > 1.0  # would have inflated
+
+
+def test_pci_from_traces_gates_both_windows():
+    L, T, D = 24, 64, 8
+    h_clean = np.zeros((L, T, D), dtype=np.float16)
+    h_pert = h_clean.copy()
+    h_pert[3, 2, :] = 10.0  # one suprathreshold cell, inside prediv window
+    theta = np.ones((L, T), dtype=np.float32)
+    out = pci_from_traces(h_clean, h_pert, theta, prediv_t=8)
+    assert out["pci"] == 0.0
+    assert out["pci_prediv"] == 0.0
+    assert out["mean_B"] > 0.0  # extent is still reported, only PCI is gated
+
+
+def test_shuffle_pci_gate_off_by_default_but_available():
+    B = np.zeros((24, 64), dtype=np.uint8)
+    B[5, 5] = 1
+    assert shuffle_pci(B, n_shuffles=5)["pci_ss"] > 0.0  # no blow-up, no gate
+    assert shuffle_pci(B, n_shuffles=5, p_min=None)["pci_ss"] == 0.0
 
 
 # ---------- shuffle-surrogate normalization ----------
