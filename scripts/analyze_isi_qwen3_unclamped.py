@@ -458,7 +458,7 @@ def main():
         "**Protocol: unclamped.** Generation runs free, so the pulse "
         "reaches distal computation by two routes -- internal state and "
         "the model's own re-read output tokens. This is the same protocol "
-        "as the Pythia sweep (`report/figures/isi_pythia_unclamped_dose_response.png`), "
+        "as the Pythia sweep (`results/figures/isi_pythia_unclamped_dose_response.png`), "
         "which is what makes the two figures comparable. The KV-clamped "
         "companion, which severs the token route, is reported separately "
         "in `results/isi_qwen3_analysis.md`.\n")
