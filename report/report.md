@@ -2,7 +2,10 @@
 
 **Consciousness-Adjacent Numerical Diagnostics for Language-model Evaluation**
 
-*Apart Research Digital Minds Sprint, August 14-16, 2026. Tracks 3 (Introspection & internal states, via mechanistic ground truth) and 6 (Open/Novel).*
+Author Name 1
+Affiliation
+
+*Apart Research Digital Minds Sprint, August 14-16, 2026. Tracks 3 and 6.*
 
 ---
 
@@ -168,6 +171,10 @@ The clamped–unclamped gap puts a number on the sprint's unit-of-concern questi
 
 **Coverage is uneven.** The cascade control exists for one base/instruct pair plus the Pythia ladder, and ISI is unvalidated under graded degradation; "post-training lowers the workspace gate ~3×" is a one-pair result. Protocol scope: one pulse site (0.4 · depth), one direction family, greedy decoding, T = 64, one primary model family.
 
+## Code and Data
+
+Code repository: https://github.com/rht/quantifying_consciousness
+
 ## References
 
 - Bayne, T., Hohwy, J., & Owen, A. M. (2016). Are there levels of consciousness? *Trends in Cognitive Sciences*, 20(6), 405–413.
@@ -237,3 +244,6 @@ Findings quarantined here are real observations under the *un*corrected protocol
 
 - **The pre-registered ΔAIC straw man, corpus-wide.** The pre-registered logistic-vs-linear statistic had called 35 of 36 result cells ignition-like; the nested Hill n = 1 baseline keeps 21, with every flip toward graded saturation (`results/isi_hill_baseline.md`). This is the §3.3 correction's motivation and its cost.
 - **The Qwen2.5 base-model null artifact.** At sham dose the base model already flips **39% of its own continuation tokens** under near-tie greedy decoding, so its "null" is itself a cascade — inflating the binarization threshold θ and suppressing E everywhere. This is what manufactured the published free-running threshold ratio of 0.029 (an order of magnitude below the clamped 0.323) and the base model's apparent ignition-resistance; it is also the concrete instance behind §7's "the null is not a null."
+
+## LLM Usage Statement
+We used Claude Fable 5 to brainstorm approaches and help draft sections, with lots of steering and nudging here and there, especially the resource allocation and speedup, and the results to highlight. All results and claims were independently verified. Total GPU spend for every number in this report ≈ $19 in Hugging Face credit.
