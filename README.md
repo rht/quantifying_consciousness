@@ -205,3 +205,30 @@ python3 scripts/analyze_anesthesia.py --run results/anes-full-1
 
 writes `results/figures/anesthesia_dose_response.png`; findings in
 `results/anesthesia_analysis.md`.
+
+## Phase 5: base vs instruct (P5)
+
+Same ISI machinery, run on base/instruct pairs with `chat:` model specs
+(instruct prompts wrapped via `tokenizer.apply_chat_template`, pulse at
+the last templated prompt token). Two pairs so far:
+
+- `isi-qwen-1` — Qwen2.5-7B vs chat:Qwen2.5-7B-Instruct, k in [0.01, 8]
+  (base fit right-censored; see `results/isi_qwen_analysis.md`).
+- `isi-granite-1` — 2026-era replication on
+  ibm-granite/granite-4.1-8b-base vs chat:ibm-granite/granite-4.1-8b
+  (dense 40-layer GraniteForCausalLM; residual/embedding multipliers are
+  absorbed by the median-residual-norm pulse calibration). Grid extended
+  to k in [0.01, 32] to bracket both sigmoids — no censoring.
+
+```
+hf jobs uv run --flavor l4x1 --secrets HF_TOKEN --timeout 4h -d \
+  jobs/run_isi.py \
+  --models ibm-granite/granite-4.1-8b-base,chat:ibm-granite/granite-4.1-8b \
+  --n-prompts 20 --n-trials 20 --T 64 --k-min 0.01 --k-max 32 --n-k 16 \
+  --max-batch 16 --run-name isi-granite-1
+```
+
+Local analysis (no GPU): `scripts/analyze_isi_qwen.py` /
+`scripts/analyze_isi_granite.py` → paired prompt-bootstrap CIs for the
+instruct-minus-base differences, `results/isi_*_analysis.md`, and
+`results/figures/isi_*_dose_response.png`.
