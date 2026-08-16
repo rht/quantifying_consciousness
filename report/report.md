@@ -69,15 +69,13 @@ Pythia ladder — 70M (6 layers), 410M (24), 1.4B (24), 2.8B (32) — plus **ran
 
 Predictions P1–P7 were written into `PLAN.md` before any data were collected; a post-hoc soundness review (`PLAN_soundness_review.md`) then revised three first-pass verdicts. We report the failures as failures — a harness whose first-pass numbers all survived its own audit would be the more suspicious object.
 
-| # | Prediction | Verdict |
-|---|---|---|
-| P1 | LLM-PCI increases monotonically with Pythia scale | **Fails** — and so does our published inversion of it: the cross-scale ordering is a layer-count artifact in both directions; retracted (§5.1) |
-| P2 | Random-init model floors PCI | **Fails as stated** — untrained ≠ noise; training is visible in between-depth differentiation and the tuple's pattern (§5.1) |
-| P3 | Anesthesia reduces PCI dose-dependently | **Supported** — dose-dependent decline in both arms, in the clinical complexity-down direction (§5.4) |
-| P4 | Larger models show sigmoidal E(k); tiny and random-init do not | **Partly** — 1.4B/2.8B ignite under the honest baseline; 410M unresolved; random-init is sharp but mis-thresholded, so sharpness alone does not discriminate (§5.2) |
-| P5 | Base vs. instruct models differ in ignition threshold | **Supported in direction** — internal shift ~3× under KV-clamp, not the published 10–30×; replications direction-only (§5.5) |
-| P6 | TIH grows with scale; random-init ≈ 0–1 tokens | **Partly** — grows 70M → 410M then saturates at ≈ 6 tokens; random-init floors on absolute influence (§5.3) |
-| P7 | KV lobotomy collapses TIH to ≈ 0 | **Holds exactly — by construction**: a correctness check on the clamp implementation, not evidence about the model (§5.3) |
+- **P1** (LLM-PCI increases monotonically with Pythia scale): **fails** — and so does our published inversion of it: the cross-scale ordering is a layer-count artifact in both directions; retracted (§5.1).
+- **P2** (random-init model floors PCI): **fails as stated** — untrained ≠ noise; training is visible in between-depth differentiation and the tuple's pattern (§5.1).
+- **P3** (anesthesia reduces PCI dose-dependently): **supported** — dose-dependent decline in both arms, in the clinical complexity-down direction (§5.4).
+- **P4** (larger models show sigmoidal E(k); tiny and random-init do not): **partly** — 1.4B/2.8B ignite under the honest baseline; 410M unresolved; random-init is sharp but mis-thresholded, so sharpness alone does not discriminate (§5.2).
+- **P5** (base vs. instruct models differ in ignition threshold): **supported in direction** — internal shift ~3× under KV-clamp, not the published 10–30×; replications direction-only (§5.5).
+- **P6** (TIH grows with scale; random-init ≈ 0–1 tokens): **partly** — grows 70M → 410M then saturates at ≈ 6 tokens; random-init floors on absolute influence (§5.3).
+- **P7** (KV lobotomy collapses TIH to ≈ 0): **holds exactly — by construction**: a correctness check on the clamp implementation, not evidence about the model (§5.3).
 
 ---
 
@@ -103,15 +101,7 @@ This is the honest reading of the clinical analogy: **clinical PCI compares stat
 
 **Figure 2:** Internal broadcast extent E(k) with logistic fits, behavioral broadcast E_beh(k), and distal-arrival latency vs. k (5 models × 16 magnitudes × 20 prompts × 20 trials).
 
-| model | ISI (Hill n) | **ΔAIC_hill** (vs. n = 1) | honest verdict | k_mid | amplitude |
-|---|---|---|---|---|---|
-| pythia-70m | 0.85 [0.09, 196] | −2.0 [−2.0, +2.5] | graded | 2.30 | 0.004 |
-| pythia-410m | 1.66 [0.82, 3.09] | +4.5 [−2.0, +20.9] | n ≠ 1, direction unresolved | 1.89 | 0.010 |
-| pythia-1.4b | **3.31 [2.49, 4.85]** | **+46.3 [25.1, 61.5]** | **ignition (n > 1)** | 2.01 | 0.115 |
-| pythia-2.8b | **3.64 [3.06, 4.84]** | **+42.1 [29.1, 55.2]** | **ignition (n > 1)** | 1.91 | 0.269 |
-| random-init-410m | 1.36 [1.17, 3.07] | +1.8 [−1.2, +25.7] | graded | **0.23** | 0.051 |
-
-*E(k) fits; mean [95% bootstrap CI over prompts]. Verdict rule: ΔAIC_hill > 2 and CI on n excluding 1 from below.*
+Under the honest verdict rule — ΔAIC_hill > 2 against the nested n = 1 model and a bootstrap CI on n excluding 1 from below — the two largest models ignite decisively: pythia-1.4b fits **Hill n = 3.31 [2.49, 4.85]** with **ΔAIC_hill +46.3 [25.1, 61.5]**, and pythia-2.8b **n = 3.64 [3.06, 4.84]** with **+42.1 [29.1, 55.2]**. pythia-410m lands at n = 1.66 [0.82, 3.09], ΔAIC +4.5 [−2.0, +20.9] — evidence that n ≠ 1 but direction unresolved — while pythia-70m (n = 0.85, CI [0.09, 196], ΔAIC −2.0) and random-init-410m (n = 1.36 [1.17, 3.07], ΔAIC +1.8 [−1.2, +25.7]) are graded on this channel. (All values are E(k) fits, mean [95% bootstrap CI over prompts].)
 
 The corrected baseline matters everywhere: across all six ISI result sets the pre-registered logistic-vs-linear statistic called **35 of 36** cells ignition-like; the nested Hill n = 1 baseline keeps **21 of 36**, every flip toward graded saturation (`results/isi_hill_baseline.md`). The top of the ladder holds decisively: 1.4B and 2.8B show sub-threshold silence across two decades of dose, then steep threshold-gated recruitment — and **the ignition threshold is shared, k_mid ≈ 1.9–2.0 × the median residual norm for every trained model from 410M up**. What scale changes is not *where* ignition happens but *how much* ignites (amplitude 0.010 → 0.115 → 0.269). 410M drops to "direction unresolved" (n CI straddles 1); 70M is flat on the mechanistic channel, as pre-registered.
 
@@ -143,22 +133,13 @@ TIH delivers the strongest validation result. Under context amnesia, clamped TIH
 
 ### 5.5 P5: instruct tuning lowers the internal ignition threshold ~3× — not the order of magnitude the free-running protocol showed
 
-![Figure 5: Base vs instruct ignition dose-response, Qwen2.5-7B pair](figures/isi_qwen25_unclamped_dose_response.png)
+![Figure 5: Base vs instruct clamped ignition dose-response, Qwen2.5-7B pair](figures/isi_qwen25_clamped_dose_response.png)
 
-**Figure 5:** Mechanistic and behavioral dose-response with logistic fits, Qwen2.5-7B base vs. instruct, free-running (unclamped) protocol; the base-side fitted threshold shown is contaminated (see text).
+**Figure 5:** KV-clamped dose-response, Qwen2.5-7B base vs. instruct (`isi-clamped-qwen-1`): (a) clamped mechanistic E(k) with fitted ignition thresholds; (b, c) clamped vs. unclamped E(k) per model — the cascade's contribution is the gap between the curves; (d) instruct per-trial E at its threshold dose, bimodal unclamped but graded clamped (§5.5.1).
 
-Unclamped, the paired instruct/base threshold ratio is **0.029 [0.008, 0.16]** mechanistic — an order-of-magnitude collapse, which is what we first reported. But under the honest Hill baseline three of the four unclamped cells collapse to graded saturation and the fourth (base E) is right-censored, so the unclamped run supports no ignition claim at all. The KV-clamped rerun (`isi-clamped-qwen-1`: same prompts, doses, and direction seeds, teacher-forced clean tokens, own sham null) is where the pair's story actually lives:
+Free-running, this pair was our first-pass headline: an instruct/base threshold ratio of **0.029 [0.008, 0.16]** mechanistic, an order-of-magnitude collapse. Under the honest Hill baseline that number dissolves — three of the four unclamped cells collapse to graded saturation and the fourth (base E) is right-censored — so the free-running run supports no ignition claim at all, and everything below is from the KV-clamped rerun (`isi-clamped-qwen-1`: same prompts, doses, and direction seeds, teacher-forced clean tokens, own sham null). On the clamped mechanistic readout both models ignite decisively — the two strongest cells in the entire ISI corpus under the honest baseline: base fits **Hill n = 1.71 [1.30, 2.13]** at **k_mid = 0.618 [0.469, 0.83]** (amplitude 0.725, ΔAIC_hill +64.3); instruct fits **n = 2.52 [2.32, 2.85]** at **k_mid = 0.200 [0.171, 0.229]** (amplitude 0.910, ΔAIC +117). On the clamped behavioral readout E_vbeh — the fraction of steps whose own argmax differs from clean under identical context — the base fit is graded and right-censored (n = 1.06, ΔAIC −1.9), while instruct clears the ignition bar with a small margin and amplitude (n = 1.43 [1.10, 1.80], ΔAIC +4.3, amplitude 0.056).
 
-| model | readout | ISI (Hill n) | k_mid | amp | **ΔAIC_hill** | verdict |
-|---|---|---|---|---|---|---|
-| Qwen2.5-7B (base) | E(k), clamped | **1.71 [1.30, 2.13]** | **0.618 [0.469, 0.83]** | 0.725 | **+64.3** | **ignition** |
-| Qwen2.5-7B-Instruct | E(k), clamped | **2.52 [2.32, 2.85]** | **0.200 [0.171, 0.229]** | 0.910 | **+117** | **ignition** |
-| Qwen2.5-7B (base) | E_vbeh(k), clamped | 1.06 | 59.1† | 0.443 | −1.9 | graded† |
-| Qwen2.5-7B-Instruct | E_vbeh(k), clamped | 1.43 [1.10, 1.80] | 0.578 | **0.056** | +4.3 | ignition |
-
-*†Censored fit. E_vbeh = fraction of steps whose own argmax differs from clean under identical context.*
-
-Four things follow. **(1)** The mean-curve nonlinearity is not the cascade: clamped, both models keep decisively sigmoidal E(k) — the two strongest cells in the entire ISI corpus under the honest baseline. **(2)** P5 survives at about a tenth of its published magnitude: the clamped instruct/base threshold ratio is **0.323 [0.242, 0.422]** — a ~3× reduction, CI excluding 1. **(3)** The sharpness ordering *reverses*: clamped, instruct is significantly sharper (ΔISI +0.80 [0.24, 1.33]) and broadcasts wider (Δamp +0.18). **(4)** The base model's apparent ignition-resistance was a null artifact: at sham dose it already flips **39% of its own continuation tokens** under near-tie greedy decoding, so its "null" is a cascade — inflating the binarization threshold θ and suppressing E everywhere (fitted k_mid ≈ 38 unclamped vs. 0.618 internally). The clamp also quantifies behavioral self-feeding: a k = 8 pulse changes only ~5.6% of the instruct model's own argmax choices against ~89–98% divergence unclamped, so **≥ 90% of unclamped "behavioral broadcast" is the model reading its own outputs**. (Clamped and unclamped are binarized against different sham nulls, so cross-condition ratios are indicative only; the within-condition base-vs-instruct comparisons — what P5 asks — are clean.)
+Four things follow. **(1)** The mean-curve nonlinearity is not the cascade: clamped, both models keep decisively sigmoidal E(k). **(2)** P5 survives at about a tenth of its published magnitude: the clamped instruct/base threshold ratio is **0.323 [0.242, 0.422]** — a ~3× reduction, CI excluding 1. **(3)** The sharpness ordering *reverses*: clamped, instruct is significantly sharper (ΔISI +0.80 [0.24, 1.33]) and broadcasts wider (Δamp +0.18). **(4)** The base model's apparent ignition-resistance was a null artifact: at sham dose it already flips **39% of its own continuation tokens** under near-tie greedy decoding, so its "null" is a cascade — inflating the binarization threshold θ and suppressing E everywhere (fitted k_mid ≈ 38 unclamped vs. 0.618 internally). The clamp also quantifies behavioral self-feeding: a k = 8 pulse changes only ~5.6% of the instruct model's own argmax choices against ~89–98% divergence unclamped, so **≥ 90% of unclamped "behavioral broadcast" is the model reading its own outputs**. (Clamped and unclamped are binarized against different sham nulls, so cross-condition ratios are indicative only; the within-condition base-vs-instruct comparisons — what P5 asks — are clean.)
 
 **Replications — both unclamped, therefore direction-only.** Granite-4.1-8B replicates the direction (instruct/base ratio 0.18 [0.076, 0.36] mechanistic, 0.28 behavioral, CIs excluding 1), but its base flips 22% of tokens at sham dose — the same contamination that inflated the Qwen2.5 ratio — so its 4–6× magnitude should not be quoted against the clamped ~3×. Qwen3.5-9B (Feb 2026, hybrid DeltaNet/attention) compresses the shift to ~1.8× with the CI grazing 1 (0.571 [0.212, 1.02]): its base model already ignites near where Qwen2.5-Instruct does, and the robust instruct effect there is ignition *sharpening* (ΔISI +1.36 [0.60, 2.42]), not a threshold collapse — suggestive that newer pretraining does what alignment tuning once did, with the caveat that the hybrid architecture may contribute.
 
