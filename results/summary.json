@@ -2,7 +2,7 @@
   "_conventions": {
     "shape": "{model: {pci: [mean, lo, hi], isi: ..., tih: ...}}; 95% bootstrap CIs over prompts; null = not measured (or gated) for that model",
     "pci": "PCI_ss, shuffle-surrogate-normalized perturbational complexity (phase1-full-3; noise == 1.0)",
-    "isi": "ISI Hill coefficient of the mechanistic E(k) logistic fit (isi-full-1 / isi-qwen-1). Qwen2.5-7B base fit is right-censored (k_mid beyond grid); see results/isi_qwen_analysis.md",
+    "isi": "ISI Hill coefficient of the mechanistic E(k) logistic fit (isi-full-1 / isi-qwen-1 / isi-qwen35-1). Qwen2.5-7B base fit is right-censored (k_mid beyond grid); see results/isi_qwen_analysis.md. Qwen3.5-9B-Instruct = HF repo Qwen/Qwen3.5-9B, measured on k-grid [0.003, 2] (shifted down per PLAN sec 9); see results/isi_qwen35_analysis.md",
     "tih": "clamped (internal-route) TIH50, median per-trial KL half-life in tokens (tih-full-1). random-init-410m is null: 0% of trials clear the 0.01-nat response gate (KL1 ~ 7e-5); see results/tih_analysis_summary.json"
   },
   "pythia-70m": {
@@ -101,6 +101,24 @@
       0.844,
       0.664,
       1.341
+    ],
+    "tih": null
+  },
+  "Qwen3.5-9B-Base": {
+    "pci": null,
+    "isi": [
+      1.38,
+      1.008,
+      1.913
+    ],
+    "tih": null
+  },
+  "Qwen3.5-9B-Instruct": {
+    "pci": null,
+    "isi": [
+      2.73,
+      2.021,
+      3.679
     ],
     "tih": null
   }
